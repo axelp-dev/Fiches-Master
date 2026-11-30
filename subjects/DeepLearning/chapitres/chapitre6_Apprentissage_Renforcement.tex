@@ -359,12 +359,32 @@ Introduit par Watkins (1989), le $Q$-learning cherche à approximer la fonction 
 \begin{proposition}[Cas non-déterministe]
     Dans les systèmes stochastiques, une même action $a$ exécutée dans un même état $s$ peut conduire à des états d'arrivée $s'$ distincts avec des récompenses différentes. Réécraser brutalement la valeur $Q(s, a)$ provoquerait des oscillations permanentes sans convergence.
 
-    On stabilise donc la dynamique en introduisant un taux d'apprentissage $\alpha \in ]0, 1]$, calculant ainsi une moyenne glissante temporelle entre l'estimation passée et la nouvelle observation :
+    On introduit donc deux nouvelles fonctions : 
+    \begin{itemize}
+        \item $ \delta(s, a, s') \in [0, 1]$ donnant la probabilité d'aller en $s'$ depuis $s$ en exécutant l'action $a$, 
+        \item $r(s, a, n) \in [0,1]$ donnant la probabilité d'obtenir la récompense $n$ en exécutant l'action $a$ depuis l'état $s$. 
+    \end{itemize}
+    On peut alors exprimer la récompense à long terme \emph{moyenne} pour une politique $ \pi$ depuis l'état $s_0$ par: 
+    \begin{equation}
+      R(\pi, s_0) = \mathbb{E} \left[ \sum_{i \geqslant 0} r(s_i, a_i)\right]
+    \end{equation}
+    avec la séquence $(s_0, a_0, s_1, a_1, s_2, \dots)$.
+    On peut donc calculer la valeur de $Q(s, a)$ avec : 
+
+    \begin{align*}
+      Q(s, a) &= \mathbb{E} \left[ r(s, a) + \gamma R(\pi^*, \delta(s, a))\right] \\ 
+              &= \mathbb{E} \left[ r(s,a) \right] + \gamma \mathbb{E}\left[ R (\pi^*, \delta(s, a))\right] \\ 
+              &=  \mathbb{E} \left[ r(s,a)\right] + \gamma \sum_{s'} p(s' \mid s, a) R(\pi^*, s') \\
+              &=  \mathbb{E} \left[ r(s,a)\right] \gamma \sum_{s'} p (s' \mid s, a) \cdot \underset{a' \in A(s')}{\max} Q(s', a')
+    \end{align*}
+  
+    Pour effectuer un apprentissage dans le cas non-déterministe, on introduit donc un taux d'apprentissage $\alpha \in ]0, 1]$, calculant ainsi une moyenne glissante temporelle entre l'estimation passée et la nouvelle observation :
     \begin{equation}
         Q(s, a) \longleftarrow (1 - \alpha) Q(s, a) + \alpha \left( r + \gamma \max_{a' \in A(s')} Q(s', a') \right).
     \end{equation}
 \end{proposition}
 
+\begin{comment}
 \begin{remark}[\emph{TD-error}]
     Cette équation de mise à jour se reformule de façon canonique sous la forme d'un ajustement proportionnel à un résidu d'erreur :
     \begin{equation}
@@ -373,8 +393,9 @@ Introduit par Watkins (1989), le $Q$-learning cherche à approximer la fonction 
     où le terme $\delta_{\text{TD}}$ représente \emph{l'erreur de différence temporelle} (erreur TD) :
     \begin{equation}
         \delta_{\text{TD}} \triangleq \underbrace{\left( r + \gamma \max_{a' \in A(s')} Q(s', a') \right)}_{\text{Cible TD (valeur visée)}} - \underbrace{Q(s, a)}_{\text{Estimation courante}}.
-\end{equation}
+    \end{equation}
 \end{remark}
+\end{comment}
 
 \begin{remark}[Régime du taux d'apprentissage]
     La convergence théorique vers $Q^*$ en environnement stochastique impose les conditions de Robbins-Monro sur la suite des pas $(\alpha_t)$ :
