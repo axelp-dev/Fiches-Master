@@ -4,7 +4,7 @@
 \minitoc
 
 L'informatique graphique est une discipline définissant différents modèles et algorithmes pour modéliser numériquement des scènes et des objets. Pour cela, elle se base sur des notions de Mathématiques Appliquées, Géométrie Différentielle et d'Optimisation. 
-L'ojectif est de proposer à des graphistes, des dessinateurs, ou des ingénieurs des algorithmes et logiciels capables de modéliser et visualiser tout types de formes, d'un personnage d'animation à une pièce à usiner. 
+L'objectif est de proposer à des graphistes, des dessinateurs, ou des ingénieurs des algorithmes et logiciels capables de modéliser et visualiser tout types de formes, d'un personnage d'animation à une pièce à usiner. 
 
 Historiquement, l'informatique graphique se regroupe sur trois sous-disciplines transverses. La première se concentre sur \emph{l'animation} : on cherche ici à développer des modèles pour animer des pièces déjà créées. Par exemple on peut chercher à définir des rotations à appliquer à des objets pour décrire le mouvement d'un personnage. 
 La seconde est le \emph{rendu en temps réel}. On cherche ici à donner de la texture à une animation en temps réel pour donner à un utilisateur une vision acceptable de sa scène. Par exemple, on peut s'intéresser au rendu temps réel dans un jeu vidéo où l'utilisateur doit avoir sous les yeux des images qui rentrent dans la charte graphique de son jeu tout en gardant une fluidité suffisante d'affichage à l'écran. 
@@ -24,7 +24,7 @@ Pour construire cette modélisation paramétrique, nous nous basons sur des \emp
 % ----------------------------------------------------------------------
 \subsection{Espaces affines et arithmétique des points}
 
-En synthèse d'images et en modélisation, il est donc fondamental de distinguer les notions d'\emph{emplacements} (points) et de \emph{déplacements} (vecteurs). Pour les premiers, nous utilisons la notions \emph{d'espace affine} pour les définir formellement. 
+En synthèse d'images et en modélisation, il est donc fondamental de distinguer les notions d'\emph{emplacements} (points) et de \emph{déplacements} (vecteurs). Pour les premiers, nous utilisons la notion \emph{d'espace affine} pour les définir formellement. 
 
 \begin{definition}[Espace affine]
     Soit $E$ un $\R$-espace vectoriel. Un \emph{espace affine} attaché à $E$ est un ensemble non vide $\mathcal{E}$ muni d'une action libre et transitive du groupe additif $(E, +)$ sur $\mathcal{E}$ :
@@ -89,7 +89,7 @@ En topologie affine, $\mathrm{Conv}(\mathcal{P})$ correspond au plus petit ensem
 % ----------------------------------------------------------------------
 \subsection{Courbes paramétrées}
 
-Une fois nos \emph{points de contrôles} définis, nous allons définir une courbe approximante de ces points. Nous utilisons pour cela les \emph{courbes paramtriques}. 
+Une fois nos \emph{points de contrôles} définis, nous allons définir une courbe approximante de ces points. Nous utilisons pour cela les \emph{courbes paramétriques}. 
 
 \begin{definition}[Courbe paramétrée]
     Une \emph{courbe paramétrée} $C$ dans $\mathcal{E}$ de classe $ \mathcal{C}^k$ est la donnée d'une application $f : I \subset \R \longrightarrow \mathcal{E}$ de classe $ \mathcal{C}^k$. 
@@ -334,7 +334,7 @@ On utilisera donc les polynômes de Bernstein comme premier approximant de nos p
     \end{itemize}
 \end{remark}
 
-Après plusieurs tracés, on identifie rapidement plusieurs limitations à l'utilisation des courbes de Bézier pour tracer des formes plus complexes. La première est un phénomène d'écrasement lorsque l'on dépasse 5 à 6 points de contrôles. En effet, par définition, la famille des polynômes de Bernstein à utiliser doit sommer à 1, ils doivent donc mécaniquement s'applitir pour respecter cette conrtainte (visible dans la Figure~\ref{fig:bernstein_base_deg7}). Cela produit donc une courbe paramétrique plus applatie (voir Figure~\ref{fig:bezier_aplatissement_deg7}). 
+Après plusieurs tracés, on identifie rapidement plusieurs limitations à l'utilisation des courbes de Bézier pour tracer des formes plus complexes. La première est un phénomène d'écrasement lorsque l'on dépasse 5 à 6 points de contrôles. En effet, par définition, la famille des polynômes de Bernstein à utiliser doit sommer à 1, ils doivent donc mécaniquement s'aplatir pour respecter cette contrainte (visible dans la Figure~\ref{fig:bernstein_base_deg7}). Cela produit donc une courbe paramétrique plus applatie (voir Figure~\ref{fig:bezier_aplatissement_deg7}). 
 
 \begin{figure}[htbp]
     \centering
@@ -773,3 +773,537 @@ Les B-Splines permettent de pallier le principal défaut des courbes de Bézier 
 %         \item \textbf{Invariance projective :} les NURBS sont invariantes par projection perspective (essentiel pour le rendu graphique sur écran), propriété que ne possèdent pas les B-Splines polynomiales.
 %     \end{enumerate}
 % \end{proposition}
+
+% ======================================================================
+% Section 3 : Modélisation de surfaces
+
+\section{Modélisation de surfaces}
+
+Après l'étude des courbes unidimensionnelles, on s'intéresse désormais à l'extension bidimensionnelle permettant de décrire des enveloppes tridimensionnelles. Deux paradigmes complémentaires sont utilisés en pratique : les \emph{surfaces paramétriques} (généralisation directe des courbes polynomiales par produit tensoriel) et les \emph{surfaces de subdivision} (raffinement itératif d'un maillage polygonal).
+
+% ----------------------------------------------------------------------
+\subsection{Généralisation dimensionnelle et paramétrage local}
+
+En modélisation géométrique, il convient de distinguer rigoureusement deux notions de dimension :
+\begin{itemize}
+    \item la \textbf{dimension intrinsèque de l'objet} $d$ (nombre de paramètres libres nécessaires pour parcourir localement la variété : $d = 0$ pour un point, $d = 1$ pour une courbe, $d = 2$ pour une surface) ;
+    \item la \textbf{dimension de l'espace de plongement} $m$ (dimension de l'espace affine $\mathcal{E} \simeq \R^m$ dans lequel l'objet est défini, typiquement $m = 3$).
+\end{itemize}
+
+\begin{definition}[Surface paramétrée]
+    Une \emph{surface paramétrée} $\mathcal{S}$ dans $\mathcal{E}$ de classe $\mathcal{C}^k$ est l'image d'une application régulière :
+    \begin{equation}
+        \begin{aligned}
+            p : I \times J \subset \R^2 &\longrightarrow \mathcal{E} \\
+            (u, v) &\longmapsto p(u, v)
+        \end{aligned}
+    \end{equation}
+    de classe $\mathcal{C}^k$ sur un domaine rectangulaire fermé $I \times J = [u_{\min}, u_{\max}] \times [v_{\min}, v_{\max}]$. On note :
+    \begin{equation}
+        \mathcal{S} = p(I \times J) = \{p(u, v) \mid (u, v) \in I \times J\} \subset \mathcal{E}.
+    \end{equation}
+\end{definition}
+
+Les paramètres $(u, v)$ induisent un \emph{repère curviligne local} se déplaçant sur la surface. En fixant l'un des deux paramètres ($u = u_0$ ou $v = v_0$), on obtient deux familles de courbes tracées sur la surface appelées \emph{courbes isoparamétriques} (ou isoparamètres), dont les vecteurs tangents $\frac{\partial p}{\partial u}$ et $\frac{\partial p}{\partial v}$ engendrent le plan tangent local lorsque $\frac{\partial p}{\partial u} \times \frac{\partial p}{\partial v} \neq \vec{0}$.
+
+% ----------------------------------------------------------------------
+\subsection{Surfaces à produit tensoriel}
+
+Pour construire une surface paramétrique à partir de points de contrôle, on généralise le polygone de contrôle 1D en un \emph{réseau de contrôle} bidimensionnel structuré.
+
+\begin{definition}[Réseau de contrôle et produit tensoriel]
+    Soit une grille quadrilatérale régulière de $(n+1) \times (m+1)$ points de contrôle $\{P_{i,j}\}_{(i,j) \in \llbracket 0, n \rrbracket \times \llbracket 0, m \rrbracket} \in \mathcal{E}^{(n+1)(m+1)}$.
+    Soient $\{N_i(u)\}_{i=0}^n$ et $\{M_j(v)\}_{j=0}^m$ deux familles de fonctions de base univariées (polynômes de Bernstein ou fonctions B-Splines).
+    
+    On définit la \emph{fonction de base produit} (ou produit tensoriel) par :
+    \begin{equation}
+        N_{i,j}(u, v) = N_i(u) \, M_j(v).
+    \end{equation}
+    La \emph{surface à produit tensoriel} associée (carreau de Bézier ou surface B-Spline) est définie par la double combinaison barycentrique :
+    \begin{equation}
+        \boxed{p(u, v) = \sum_{j=0}^m \sum_{i=0}^n N_{i,j}(u, v) P_{i,j} = \sum_{j=0}^m \sum_{i=0}^n N_i(u) M_j(v) P_{i,j}.}
+    \end{equation}
+\end{definition}
+
+\begin{prop}[Construction cinématique : directrices et génératrice]
+    L'évaluation d'une surface à produit tensoriel en un couple $(u_0, v_0)$ s'interprète géométriquement en deux étapes (Figure~\ref{fig:surface_produit_tensoriel}) :
+    \begin{enumerate}
+        \item \textbf{Évaluation des courbes directrices :} pour chaque rangée $j \in \llbracket 0, m \rrbracket$, on évalue à $u_0$ fixé la courbe directrice selon $u$ :
+        \begin{equation}
+            d_j(u_0) = \sum_{i=0}^n N_i(u_0) P_{i,j}.
+        \end{equation}
+        L'ensemble $\{d_0(u_0), \dots, d_m(u_0)\}$ forme un nouveau polygone de contrôle dynamique à l'abscisse $u_0$.
+        \item \textbf{Évaluation de la courbe génératrice :} on balaie ensuite ces points intermédiaires selon $v$ via la courbe génératrice $g$ :
+        \begin{equation}
+            p(u_0, v_0) = g(v_0) = \sum_{j=0}^m M_j(v_0) d_j(u_0).
+        \end{equation}
+    \end{enumerate}
+\end{prop}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[scale=0.85]
+        % Grille de points de contrôle 4x3 (i in 0..3, j in 0..2)
+        \coordinate (P00) at (0.0, 0.2);
+        \coordinate (P10) at (1.8, 0.5);
+        \coordinate (P20) at (3.6, 0.3);
+        \coordinate (P30) at (5.4, 0.6);
+
+        \coordinate (P01) at (0.5, 1.5);
+        \coordinate (P11) at (2.3, 2.2);
+        \coordinate (P21) at (4.1, 2.0);
+        \coordinate (P31) at (5.9, 1.7);
+
+        \coordinate (P02) at (1.0, 2.8);
+        \coordinate (P12) at (2.8, 3.3);
+        \coordinate (P22) at (4.6, 3.0);
+        \coordinate (P32) at (6.4, 2.9);
+
+        % Réseau de contrôle (lignes u)
+        \draw[dashed, gray!70] (P00) -- (P10) -- (P20) -- (P30);
+        \draw[dashed, gray!70] (P01) -- (P11) -- (P21) -- (P31);
+        \draw[dashed, gray!70] (P02) -- (P12) -- (P22) -- (P32);
+
+        % Réseau de contrôle (lignes v)
+        \draw[dashed, gray!70] (P00) -- (P01) -- (P02);
+        \draw[dashed, gray!70] (P10) -- (P11) -- (P12);
+        \draw[dashed, gray!70] (P20) -- (P21) -- (P22);
+        \draw[dashed, gray!70] (P30) -- (P31) -- (P32);
+
+        % Courbes directrices d_j(u)
+        \draw[thick, blue!75!black] (P00) .. controls (P10) and (P20) .. (P30) node[right, font=\scriptsize] {$d_0(u)$};
+        \draw[thick, blue!75!black] (P01) .. controls (P11) and (P21) .. (P31) node[right, font=\scriptsize] {$d_1(u)$};
+        \draw[thick, blue!75!black] (P02) .. controls (P12) and (P22) .. (P32) node[right, font=\scriptsize] {$d_2(u)$};
+
+        % Points évalués en u0 (approximativement au milieu)
+        \coordinate (D0) at (2.7, 0.38);
+        \coordinate (D1) at (3.2, 1.98);
+        \coordinate (D2) at (3.7, 3.07);
+
+        % Polygone de contrôle intermédiaire et courbe génératrice g(v)
+        \draw[dotted, red!80!black, thick] (D0) -- (D1) -- (D2);
+        \draw[very thick, red!85!black] (D0) .. controls (D1) .. (D2);
+        \node[red!85!black, font=\scriptsize, above left] at (D2) {$g(v) = p(u_0, v)$};
+
+        % Sommets du réseau
+        \foreach \pt in {P00, P10, P20, P30, P01, P11, P21, P31, P02, P12, P22, P32} {
+            \filldraw[fill=blue!75!black, draw=black] (\pt) circle (2pt);
+        }
+        \node[font=\tiny, below] at (P00) {$P_{0,0}$};
+        \node[font=\tiny, below] at (P30) {$P_{n,0}$};
+        \node[font=\tiny, above] at (P02) {$P_{0,m}$};
+        \node[font=\tiny, above] at (P32) {$P_{n,m}$};
+
+        % Points intermédiaires d_j(u0)
+        \foreach \dpt in {D0, D1, D2} {
+            \filldraw[fill=red!85!black, draw=black] (\dpt) circle (2.2pt);
+        }
+
+        % Axes paramétriques u et v
+        \draw[->, >=stealth, thick, gray!80!black] (0.2, -0.4) -- (2.5, -0.4) node[midway, below, font=\scriptsize] {$u$};
+        \draw[->, >=stealth, thick, gray!80!black] (-0.5, 0.3) -- (-0.1, 2.5) node[midway, left, font=\scriptsize] {$v$};
+    \end{tikzpicture}
+    \caption{Construction d'une surface à produit tensoriel : évaluation des courbes directrices $d_j(u)$ en $u_0$, puis balayage par la courbe génératrice $g(v)$.}
+    \label{fig:surface_produit_tensoriel}
+\end{figure}
+
+\begin{prop}[Héritage des propriétés géométriques]
+    Si les bases univariées $\{N_i\}$ et $\{M_j\}$ vérifient la partition de l'unité et la positivité, alors les fonctions produit $N_{i,j}$ satisfont :
+    \begin{equation}
+        \sum_{j=0}^m \sum_{i=0}^n N_{i,j}(u, v) = \left(\sum_{i=0}^n N_i(u)\right)\left(\sum_{j=0}^m M_j(v)\right) = 1 \quad \text{et} \quad N_{i,j}(u, v) \geqslant 0.
+    \end{equation}
+    La surface reste donc strictement confinée dans l'enveloppe convexe $\mathrm{Conv}(\{P_{i,j}\})$ et conserve les propriétés de contrôle local (pour les B-Splines) ainsi que d'interpolation des quatre coins du réseau (pour les carreaux de Bézier).
+\end{prop}
+
+\begin{remark}[Verrou topologique des grilles régulières]
+    La formulation par produit tensoriel impose une \emph{topologie quadrilatérale régulière} (chaque sommet intérieur possède exactement $4$ voisins, i.e. valence $4$). Modéliser des objets complexes (embranchements, trous, surfaces fermées arbitraires) oblige à découper l'objet en plusieurs carreaux et à gérer manuellement des contraintes de raccordement $\mathcal{C}^k$ ou $G^k$ aux frontières, ce qui s'avère complexe et rigide.
+\end{remark}
+
+% ----------------------------------------------------------------------
+\subsection{Surfaces de subdivision}
+
+Introduites à la fin des années 1970 (notamment par \emph{Catmull \& Clark} et \emph{Doo \& Sabin} en 1978), les \emph{surfaces de subdivision} permettent de s'affranchir de la contrainte d'une grille régulière en opérant directement sur un maillage polygonal de topologie arbitraire.
+
+\begin{definition}[Principe de subdivision itérative]
+    Soit $\mathcal{M}^{(0)}$ un maillage polygonal initial appelé \emph{maillage grossier} (ou cage de contrôle). Un \emph{schéma de subdivision} consiste à appliquer récursivement un opérateur de raffinement linéaire $S$ générant une suite de maillages de plus en plus fins :
+    \begin{equation}
+        \mathcal{M}^{(k+1)} = S\big(\mathcal{M}^{(k)}\big), \quad k \in \N.
+    \end{equation}
+    La \emph{surface limite} est définie comme la limite géométrique $\mathcal{S}^\infty = \lim_{k \to \infty} \mathcal{M}^{(k)}$.
+\end{definition}
+
+Cette approche offre une représentation \emph{multi-résolution} naturelle : on manipule un faible nombre de sommets sur la cage grossière $\mathcal{M}^{(0)}$ et l'on raffine le maillage à la volée jusqu'à obtenir un rendu lisse, sans jamais évaluer explicitement d'équations paramétriques.
+
+\begin{prop}[Convergence vers les B-Splines]
+    Sur toute zone régulière du maillage (sommets de valence $4$ pour un maillage quadrangulaire, ou de valence $6$ pour un maillage triangulaire), les schémas de subdivision stationnaires classiques convergent vers une surface B-Spline uniforme. 
+\end{prop}
+
+\begin{remark}
+    La surface de subdivision de dégré $k$ converge vers la B-Spline de degré $k-1$. 
+\end{remark}
+
+Chaque étape de subdivision $\mathcal{M}^{(k)} \mapsto \mathcal{M}^{(k+1)}$ se décompose ainsi en deux phases :
+\begin{enumerate}
+    \item \textbf{Règles topologiques :} insertion de nouveaux éléments (sommets, arêtes, faces) pour augmenter la densité du maillage. On distingue deux grandes familles de schémas :
+    \begin{itemize}
+        \item \emph{Subdivision primale} (ex. Catmull-Clark, Loop) : chaque arête est scindée en deux (et chaque face subdivisée) ; les anciens sommets sont conservés et repositionnés.
+        \item \emph{Subdivision duale} (ex. Doo-Sabin, de type \emph{corner-cutting}) : on crée un nouveau sommet à l'intérieur de chaque face au voisinage de ses coins ; les anciens sommets et arêtes deviennent de nouvelles faces.
+    \end{itemize}
+    \item \textbf{Règles géométriques et masques :} calcul des coordonnées des nouveaux sommets par combinaison affine locale des sommets voisins de $\mathcal{M}^{(k)}$. Ces pondérations sont représentées graphiquement sous forme de \emph{masques de subdivision} (\emph{stencils}).
+\end{enumerate}
+
+% \begin{example}[Masque 1D de subdivision B-Spline cubique]
+%     Dans le cas unidimensionnel (algorithme de Chaikin généralisé au degré $3$), l'insertion d'un point milieu par arête suivie d'un lissage correspond à la convolution discrète du polygone de contrôle avec le masque $[1, 4, 6, 4, 1]$ (issus des coefficients binomiaux de degré $4$). 
+    
+%     Concrètement, les règles géométriques distinguent deux types de sommets à l'étape $k+1$ (Figure~\ref{fig:masques_subdivision}) :
+%     \begin{itemize}
+%         \item \textbf{Nouveau sommet d'arête} (impair) : moyenne pondérée des deux extrémités de l'arête avec le masque $\frac{1}{2}[1, 1]$ (ou $\frac{1}{8}[1, 6, 1]$ / $\frac{1}{2}[1, 1]$ selon le décalage d'indice) :
+%         \begin{equation}
+%             P_{2i+1}^{(k+1)} = \frac{1}{2} P_i^{(k)} + \frac{1}{2} P_{i+1}^{(k)}.
+%         \end{equation}
+%         \item \textbf{Ancien sommet repositionné} (pair) : moyenne pondérée de l'ancien sommet et de ses deux voisins immédiats avec le masque $\frac{1}{4}[1, 2, 1]$ :
+%         \begin{equation}
+%             P_{2i}^{(k+1)} = \frac{1}{4} P_{i-1}^{(k)} + \frac{1}{2} P_i^{(k)} + \frac{1}{4} P_{i+1}^{(k)}.
+%         \end{equation}
+%     \end{itemize}
+
+%     \begin{figure}[htbp]
+%         \centering
+%         % --- Sous-figure (a) : Masque sommet d'arête ---
+%         \begin{subfigure}[b]{0.46\textwidth}
+%             \centering
+%             \begin{tikzpicture}[scale=0.9]
+%                 \coordinate (A) at (0, 0);
+%                 \coordinate (B) at (3, 0);
+%                 \coordinate (M) at (1.5, 0.9);
+
+%                 \draw[thick, gray!70] (A) -- (B);
+%                 \draw[->, >=stealth, thick, red!85!black] (A) -- (M) node[midway, above left, font=\scriptsize] {$\frac{1}{2}$};
+%                 \draw[->, >=stealth, thick, red!85!black] (B) -- (M) node[midway, above right, font=\scriptsize] {$\frac{1}{2}$};
+
+%                 \filldraw[fill=blue!75!black, draw=black] (A) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_i^{(k)}$};
+%                 \filldraw[fill=blue!75!black, draw=black] (B) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_{i+1}^{(k)}$};
+%                 \filldraw[fill=red!85!black, draw=black] (M) circle (2.5pt) node[above=2pt, font=\scriptsize] {$P_{2i+1}^{(k+1)}$};
+%             \end{tikzpicture}
+%             \caption{Masque d'arête : $\frac{1}{2}[1, 1]$}
+%         \end{subfigure}
+%         \hfill
+%         % --- Sous-figure (b) : Masque de sommet ---
+%         \begin{subfigure}[b]{0.46\textwidth}
+%             \centering
+%             \begin{tikzpicture}[scale=0.9]
+%                 \coordinate (L) at (0, 0);
+%                 \coordinate (C) at (2, 0);
+%                 \coordinate (R) at (4, 0);
+%                 \coordinate (N) at (2, 1.0);
+
+%                 \draw[thick, gray!70] (L) -- (C) -- (R);
+%                 \draw[->, >=stealth, thick, red!85!black] (L) -- (N) node[midway, above left, font=\scriptsize] {$\frac{1}{4}$};
+%                 \draw[->, >=stealth, thick, red!85!black] (C) -- (N) node[midway, right, font=\scriptsize] {$\frac{1}{2}$};
+%                 \draw[->, >=stealth, thick, red!85!black] (R) -- (N) node[midway, above right, font=\scriptsize] {$\frac{1}{4}$};
+
+%                 \filldraw[fill=blue!75!black, draw=black] (L) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_{i-1}^{(k)}$};
+%                 \filldraw[fill=blue!75!black, draw=black] (C) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_i^{(k)}$};
+%                 \filldraw[fill=blue!75!black, draw=black] (R) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_{i+1}^{(k)}$};
+%                 \filldraw[fill=red!85!black, draw=black] (N) circle (2.5pt) node[above=2pt, font=\scriptsize] {$P_{2i}^{(k+1)}$};
+%             \end{tikzpicture}
+%             \caption{Masque de sommet : $\frac{1}{4}[1, 2, 1]$}
+%         \end{subfigure}
+
+%         \caption{Masques géométriques de subdivision 1D pour une B-Spline cubique uniforme.}
+%         \label{fig:masques_subdivision}
+%     \end{figure}
+% \end{example}
+
+Pour une B-Spline uniforme de degré $d$ (soit d'ordre $k = d + 1$), le raffinement dyadique du vecteur nodal (algorithme de \emph{Lane-Riesenfeld}) permet d'exprimer les nouveaux points de contrôle par convolution discrète à l'aide de la \textbf{ligne d'indice $k$ du triangle de Pascal}, normalisée par $2^{k-1}$ :
+\begin{equation}
+    M_{\text{global}} = \frac{1}{2^{k-1}} \left[ \binom{k}{0},\; \binom{k}{1},\; \binom{k}{2},\; \dots,\; \binom{k}{k} \right].
+\end{equation}
+La somme de tous les coefficients de la ligne $k$ valant $2^k$, la séparation des poids selon la \emph{parité de leur indice} produit deux masques distincts dont les coefficients somment chacun à $\frac{2^{k-1}}{2^{k-1}} = 1$ (garantissant la partition de l'unité) :
+\begin{itemize}
+    \item \textbf{Règle des sommets pairs} ($P_{2i}^{(t+1)}$) : prélèvement des coefficients binomiaux d'indices pairs $\binom{k}{0}, \binom{k}{2}, \binom{k}{4}, \dots$ divisés par $2^{k-1}$.
+    \item \textbf{Règle des sommets impairs} ($P_{2i+1}^{(t+1)}$) : prélèvement des coefficients binomiaux d'indices impairs $\binom{k}{1}, \binom{k}{3}, \binom{k}{5}, \dots$ divisés par $2^{k-1}$.
+\end{itemize}
+
+\begin{remark}[Classification selon la parité du degré $d$]
+    La structure topologique du schéma découle directement de la parité de $k = d + 1$ :
+    \begin{itemize}
+        \item \emph{Degré $d$ pair ($k$ impair, ex. $k=3$ ou $k=5$) :} les deux sous-masques ont la même longueur et sont symétriques l'un de l'autre. Aucun ancien sommet n'est conservé : il s'agit d'un \textbf{schéma dual} (\emph{corner-cutting}, tel que Chaikin pour $k=3$ avec $\frac{1}{4}[1,3]$ et $\frac{1}{4}[3,1]$).
+        \item \emph{Degré $d$ impair ($k$ pair, ex. $k=4$ ou $k=6$) :} l'un des sous-masques possède un poids central dominant (repositionnement des anciens sommets) et l'autre est centré sur les arêtes (insertion de nouveaux sommets) : il s'agit d'un \textbf{schéma primal}.
+    \end{itemize}
+\end{remark}
+
+\begin{example}[Dérivation des masques univariés (courbes) pour $k=4$]
+    Considérons une courbe B-Spline cubique ($d = 3$, ordre $k = 4$) définie par une suite de points de contrôle $P_i^{(t)} \in \mathcal{E}$ (avec $\mathcal{E} \simeq \R^2$ ou $\R^3$). Bien que les points vivent dans le plan ou l'espace, la topologie du polygone de contrôle est unidimensionnelle (paramétrée par un unique indice $i$). 
+    
+    La ligne $k = 4$ du triangle de Pascal est $[1, 4, 6, 4, 1]$ de facteur de normalisation valant $2^3 = 8$. On sépare alors les points d'après la parité de leurs indices : 
+    \begin{itemize}
+        \item \emph{Indices pairs} ($1, 6, 1$) on utilise le masque de sommet $\frac{1}{8}[1, 6, 1]$ :
+        \begin{equation}
+            P_{2i}^{(t+1)} = \frac{1}{8} P_{i-1}^{(t)} + \frac{6}{8} P_i^{(t)} + \frac{1}{8} P_{i+1}^{(t)}.
+        \end{equation}
+        \item \emph{Indices impairs} ($4, 4$) on utilise le masque d'arête $\frac{4}{8}[1, 1] = \frac{1}{2}[1, 1]$ :
+        \begin{equation}
+            P_{2i+1}^{(t+1)} = \frac{1}{2} P_i^{(t)} + \frac{1}{2} P_{i+1}^{(t)}.
+        \end{equation}
+    \end{itemize}
+    Ces nouveaux points permettent alors de définir les nouveaux points $P_{2i+1}^{(t+1)}$ et $P_{2i}^{(t+1)}$ visibles sur la Figure~\ref{fig:masques_subdivision} ci-dessous. 
+
+    \begin{figure}[htbp]
+        \centering
+        % --- Sous-figure (a) : Masque sommet d'arête k=4 ---
+        \begin{subfigure}[b]{0.46\textwidth}
+            \centering
+            \begin{tikzpicture}[scale=0.9]
+                \coordinate (A) at (0, 0);
+                \coordinate (B) at (3, 0);
+                \coordinate (M) at (1.5, 0.9);
+
+                \draw[thick, gray!70] (A) -- (B);
+                \draw[->, >=stealth, thick, red!85!black] (A) -- (M) node[midway, above left, font=\scriptsize] {$\frac{1}{2}$};
+                \draw[->, >=stealth, thick, red!85!black] (B) -- (M) node[midway, above right, font=\scriptsize] {$\frac{1}{2}$};
+
+                \filldraw[fill=blue!75!black, draw=black] (A) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_i^{(t)}$};
+                \filldraw[fill=blue!75!black, draw=black] (B) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_{i+1}^{(t)}$};
+                \filldraw[fill=red!85!black, draw=black] (M) circle (2.5pt) node[above=2pt, font=\scriptsize] {$P_{2i+1}^{(t+1)}$};
+            \end{tikzpicture}
+            \caption{Masque d'arête ($k=4$) : $\frac{1}{2}[1, 1]$}
+        \end{subfigure}
+        \hfill
+        % --- Sous-figure (b) : Masque de sommet k=4 ---
+        \begin{subfigure}[b]{0.46\textwidth}
+            \centering
+            \begin{tikzpicture}[scale=0.9]
+                \coordinate (L) at (0, 0);
+                \coordinate (C) at (2, 0);
+                \coordinate (R) at (4, 0);
+                \coordinate (N) at (2, 1.0);
+
+                \draw[thick, gray!70] (L) -- (C) -- (R);
+                \draw[->, >=stealth, thick, red!85!black] (L) -- (N) node[midway, above left, font=\scriptsize] {$\frac{1}{8}$};
+                \draw[->, >=stealth, thick, red!85!black] (C) -- (N) node[midway, right, font=\scriptsize] {$\frac{6}{8}$};
+                \draw[->, >=stealth, thick, red!85!black] (R) -- (N) node[midway, above right, font=\scriptsize] {$\frac{1}{8}$};
+
+                \filldraw[fill=blue!75!black, draw=black] (L) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_{i-1}^{(t)}$};
+                \filldraw[fill=blue!75!black, draw=black] (C) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_i^{(t)}$};
+                \filldraw[fill=blue!75!black, draw=black] (R) circle (2.5pt) node[below=2pt, font=\scriptsize] {$P_{i+1}^{(t)}$};
+                \filldraw[fill=red!85!black, draw=black] (N) circle (2.5pt) node[above=2pt, font=\scriptsize] {$P_{2i}^{(t+1)}$};
+            \end{tikzpicture}
+            \caption{Masque de sommet ($k=4$) : $\frac{1}{8}[1, 6, 1]$}
+        \end{subfigure}
+
+        \caption{Masques géométriques de subdivision 1D extraits de la ligne $k=4$ du triangle de Pascal (B-Spline cubique uniforme).}
+        \label{fig:masques_subdivision}
+    \end{figure}
+\end{example}
+
+\begin{example}[Dérivation des masques univariés pour $k = 6$]
+    Pour une B-Spline quintique ($d = 5$, ordre $k = 6$), on utilise la ligne $6$ du triangle de Pascal $[1, 6, 15, 20, 15, 6, 1]$ normalisée par $2^5 = 32$ :
+    \begin{itemize}
+        \item \emph{Indices pairs} ($1, 15, 15, 1$) on utilise le masque d'arête à $4$ voisins $\frac{1}{32}[1, 15, 15, 1]$ :
+        \begin{equation}
+            P_{2i+1}^{(t+1)} = \frac{1}{32} P_{i-1}^{(t)} + \frac{15}{32} P_i^{(t)} + \frac{15}{32} P_{i+1}^{(t)} + \frac{1}{32} P_{i+2}^{(t)}.
+        \end{equation}
+        \item \emph{Indices impairs} ($6, 20, 6$) on utilise le masque de sommet à $3$ voisins $\frac{1}{16}[3, 10, 3]$ :
+        \begin{equation}
+            P_{2i}^{(t+1)} = \frac{3}{16} P_{i-1}^{(t)} + \frac{10}{16} P_i^{(t)} + \frac{3}{16} P_{i+1}^{(t)}.
+        \end{equation}
+    \end{itemize}
+\end{example}
+
+\begin{example}[Schéma dual \emph{corner-cutting} pour $k = 3$]
+    Considérons une B-Spline quadratique ($d = 2$, ordre $k = 3$). La ligne $3$ du triangle de Pascal est $[1, 3, 3, 1]$ avec un facteur de normalisation $2^2 = 4$. La séparation selon la parité des indices donne deux masques symétriques de même longueur :
+    \begin{itemize}
+        \item \emph{Indices pairs} ($1, 3$) : masque $\frac{1}{4}[1, 3]$ :
+        \begin{equation}
+            P_{2i}^{(t+1)} = \frac{1}{4} P_{i-1}^{(t)} + \frac{3}{4} P_i^{(t)}.
+        \end{equation}
+        \item \emph{Indices impairs} ($3, 1$) : masque $\frac{1}{4}[3, 1]$ :
+        \begin{equation}
+            P_{2i+1}^{(t+1)} = \frac{3}{4} P_i^{(t)} + \frac{1}{4} P_{i+1}^{(t)}.
+        \end{equation}
+    \end{itemize}
+    Contrairement au schéma primal ($k=4$), \textbf{aucun ancien sommet n'est conservé} : chaque coin $P_i^{(t)}$ est coupé (\emph{corner-cutting}) et remplacé par deux nouveaux sommets $P_{2i}^{(t+1)}$ et $P_{2i+1}^{(t+1)}$ situés au quart et aux trois quarts des arêtes incidentes (Figure~\ref{fig:masque_dual_chaikin}).
+
+    \begin{figure}[htbp]
+        \centering
+        % --- Sous-figure (a) : Masques duaux autour d'un coin ---
+        \begin{subfigure}[b]{0.48\textwidth}
+            \centering
+            \begin{tikzpicture}[scale=0.95]
+                \coordinate (L) at (0, 0.4);
+                \coordinate (C) at (2.2, 2.2);
+                \coordinate (R) at (4.4, 0.4);
+
+                % Nouveaux points (1/4 et 3/4)
+                \coordinate (P2i) at ($(L)!0.75!(C)$);
+                \coordinate (P2i1) at ($(C)!0.25!(R)$);
+
+                % Ancien polygone
+                \draw[dashed, gray!70, thick] (L) -- (C) -- (R);
+
+                % Flèches de pondération vers P_{2i}
+                \draw[->, >=stealth, thick, red!85!black] (L) to[bend left=18] node[midway, above left, font=\scriptsize] {$\frac{1}{4}$} (P2i);
+                \draw[->, >=stealth, thick, red!85!black] (C) to[bend right=18] node[midway, above left, font=\scriptsize] {$\frac{3}{4}$} (P2i);
+
+                % Flèches de pondération vers P_{2i+1}
+                \draw[->, >=stealth, thick, orange!90!black] (C) to[bend left=18] node[midway, above right, font=\scriptsize] {$\frac{3}{4}$} (P2i1);
+                \draw[->, >=stealth, thick, orange!90!black] (R) to[bend right=18] node[midway, above right, font=\scriptsize] {$\frac{1}{4}$} (P2i1);
+
+                % Segment dual créé (même couleur rouge que sur la figure b)
+                \draw[very thick, red!85!black] (P2i) -- (P2i1);
+
+                % Anciens sommets (bleus)
+                \filldraw[fill=blue!75!black, draw=black] (L) circle (2.4pt) node[below=2pt, font=\scriptsize] {$P_{i-1}^{(t)}$};
+                \filldraw[fill=blue!75!black, draw=black] (C) circle (2.4pt) node[above=2pt, font=\scriptsize] {$P_i^{(t)}$};
+                \filldraw[fill=blue!75!black, draw=black] (R) circle (2.4pt) node[below=2pt, font=\scriptsize] {$P_{i+1}^{(t)}$};
+
+                % Nouveaux sommets (rouges)
+                \filldraw[fill=red!85!black, draw=black] (P2i) circle (2.4pt) node[above left=-1pt, font=\scriptsize] {$P_{2i}^{(t+1)}$};
+                \filldraw[fill=red!85!black, draw=black] (P2i1) circle (2.4pt) node[above right=-1pt, font=\scriptsize] {$P_{2i+1}^{(t+1)}$};
+            \end{tikzpicture}
+            \caption{Masques $\frac{1}{4}[1,3]$ et $\frac{1}{4}[3,1]$ : calcul des nouveaux sommets (rouges) et de la nouvelle arête (rouge) depuis les anciens sommets (bleus).}
+        \end{subfigure}
+        \hfill
+        % --- Sous-figure (b) : Effet de rabotage sur un polygone ---
+        \begin{subfigure}[b]{0.48\textwidth}
+            \centering
+            \begin{tikzpicture}[scale=0.85]
+                % Polygone initial (carré)
+                \coordinate (A) at (0, 0);
+                \coordinate (B) at (3.2, 0);
+                \coordinate (C) at (3.2, 2.8);
+                \coordinate (D) at (0, 2.8);
+
+                \draw[dashed, gray!70, thick] (A) -- (B) -- (C) -- (D) -- cycle;
+
+                % Points à 1/4 et 3/4 de chaque côté
+                \coordinate (AB1) at ($(A)!0.25!(B)$);
+                \coordinate (AB2) at ($(A)!0.75!(B)$);
+                \coordinate (BC1) at ($(B)!0.25!(C)$);
+                \coordinate (BC2) at ($(B)!0.75!(C)$);
+                \coordinate (CD1) at ($(C)!0.25!(D)$);
+                \coordinate (CD2) at ($(C)!0.75!(D)$);
+                \coordinate (DA1) at ($(D)!0.25!(A)$);
+                \coordinate (DA2) at ($(D)!0.75!(A)$);
+
+                % Polygone subdivisé (octogone tronqué)
+                \draw[very thick, red!85!black] (AB1) -- (AB2) -- (BC1) -- (BC2) -- (CD1) -- (CD2) -- (DA1) -- (DA2) -- cycle;
+
+                % Anciens sommets (abandonnés)
+                \foreach \pt in {A, B, C, D} {
+                    \draw[blue!75!black, thick] (\pt) circle (2.4pt);
+                }
+
+                % Nouveaux sommets
+                \foreach \npt in {AB1, AB2, BC1, BC2, CD1, CD2, DA1, DA2} {
+                    \filldraw[fill=red!85!black, draw=black] (\npt) circle (2pt);
+                }
+            \end{tikzpicture}
+            \caption{Itération $\mathcal{M}^{(t+1)}$ : le polygone initial (pointillés gris, sommets bleus abandonnés) laisse place au nouveau polygone (arêtes et sommets rouges).}
+        \end{subfigure}
+
+        \caption{Subdivision duale de Chaikin ($k=3$) : découpe des coins aux rapports $1/4$ et $3/4$.}
+        \label{fig:masque_dual_chaikin}
+    \end{figure}
+
+    % \begin{figure}[htbp]
+    %     \centering
+    %     % --- Sous-figure (a) : Masques duaux autour d'un coin ---
+    %     \begin{subfigure}[b]{0.48\textwidth}
+    %         \centering
+    %         \begin{tikzpicture}[scale=0.95]
+    %             \coordinate (L) at (0, 0.4);
+    %             \coordinate (C) at (2.2, 2.2);
+    %             \coordinate (R) at (4.4, 0.4);
+
+    %             % Nouveaux points (1/4 et 3/4)
+    %             \coordinate (P2i) at ($(L)!0.75!(C)$);
+    %             \coordinate (P2i1) at ($(C)!0.25!(R)$);
+
+    %             % Ancien polygone
+    %             \draw[dashed, gray!70, thick] (L) -- (C) -- (R);
+
+    %             % Flèches de pondération vers P_{2i}
+    %             \draw[->, >=stealth, thick, red!85!black] (L) to[bend left=18] node[midway, above left, font=\scriptsize] {$\frac{1}{4}$} (P2i);
+    %             \draw[->, >=stealth, thick, red!85!black] (C) to[bend right=18] node[midway, above left, font=\scriptsize] {$\frac{3}{4}$} (P2i);
+
+    %             % Flèches de pondération vers P_{2i+1}
+    %             \draw[->, >=stealth, thick, teal!80!black] (C) to[bend left=18] node[midway, above right, font=\scriptsize] {$\frac{3}{4}$} (P2i1);
+    %             \draw[->, >=stealth, thick, teal!80!black] (R) to[bend right=18] node[midway, above right, font=\scriptsize] {$\frac{1}{4}$} (P2i1);
+
+    %             % Segment dual créé
+    %             \draw[very thick, blue!80!black] (P2i) -- (P2i1);
+
+    %             % Anciens sommets
+    %             \filldraw[fill=blue!75!black, draw=black] (L) circle (2.4pt) node[below=2pt, font=\scriptsize] {$P_{i-1}^{(t)}$};
+    %             \filldraw[fill=blue!75!black, draw=black] (C) circle (2.4pt) node[above=2pt, font=\scriptsize] {$P_i^{(t)}$};
+    %             \filldraw[fill=blue!75!black, draw=black] (R) circle (2.4pt) node[below=2pt, font=\scriptsize] {$P_{i+1}^{(t)}$};
+
+    %             % Nouveaux sommets
+    %             \filldraw[fill=red!85!black, draw=black] (P2i) circle (2.4pt) node[above left=-1pt, font=\scriptsize] {$P_{2i}^{(t+1)}$};
+    %             \filldraw[fill=teal!80!black, draw=black] (P2i1) circle (2.4pt) node[above right=-1pt, font=\scriptsize] {$P_{2i+1}^{(t+1)}$};
+    %         \end{tikzpicture}
+    %         \caption{Masques $\frac{1}{4}[1,3]$ et $\frac{1}{4}[3,1]$ au niveau d'un coin}
+    %     \end{subfigure}
+    %     \hfill
+    %     % --- Sous-figure (b) : Effet de rabotage sur un polygone ---
+    %     \begin{subfigure}[b]{0.48\textwidth}
+    %         \centering
+    %         \begin{tikzpicture}[scale=0.85]
+    %             % Polygone initial (carré)
+    %             \coordinate (A) at (0, 0);
+    %             \coordinate (B) at (3.2, 0);
+    %             \coordinate (C) at (3.2, 2.8);
+    %             \coordinate (D) at (0, 2.8);
+
+    %             \draw[dashed, gray!70, thick] (A) -- (B) -- (C) -- (D) -- cycle;
+
+    %             % Points à 1/4 et 3/4 de chaque côté
+    %             \coordinate (AB1) at ($(A)!0.25!(B)$);
+    %             \coordinate (AB2) at ($(A)!0.75!(B)$);
+    %             \coordinate (BC1) at ($(B)!0.25!(C)$);
+    %             \coordinate (BC2) at ($(B)!0.75!(C)$);
+    %             \coordinate (CD1) at ($(C)!0.25!(D)$);
+    %             \coordinate (CD2) at ($(C)!0.75!(D)$);
+    %             \coordinate (DA1) at ($(D)!0.25!(A)$);
+    %             \coordinate (DA2) at ($(D)!0.75!(A)$);
+
+    %             % Polygone subdivisé (octogone tronqué)
+    %             \draw[very thick, red!85!black] (AB1) -- (AB2) -- (BC1) -- (BC2) -- (CD1) -- (CD2) -- (DA1) -- (DA2) -- cycle;
+
+    %             % Anciens sommets (abandonnés)
+    %             \foreach \pt in {A, B, C, D} {
+    %                 \draw[blue!75!black, thick] (\pt) circle (2.4pt);
+    %             }
+
+    %             % Nouveaux sommets
+    %             \foreach \npt in {AB1, AB2, BC1, BC2, CD1, CD2, DA1, DA2} {
+    %                 \filldraw[fill=red!85!black, draw=black] (\npt) circle (2pt);
+    %             }
+    %         \end{tikzpicture}
+    %         \caption{Itération $\mathcal{M}^{(t+1)}$ : disparition des sommets initiaux}
+    %     \end{subfigure}
+
+    %     \caption{Subdivision duale de Chaikin ($k=3$) : chaque sommet initial (cercles vides) est remplacé par une nouvelle arête coupant le coin.}
+    %     \label{fig:masque_dual_chaikin}
+    % \end{figure}
+\end{example}
+
+\begin{prop}[Extension bivariée (surfaces) par produit tensoriel : schéma de Catmull-Clark]
+    Pour modéliser une surface plongée dans $\mathcal{E} \simeq \R^3$, le réseau de contrôle $\{P_{i,j}^{(t)}\}$ possède une topologie bidimensionnelle (paramétrée par deux indices $(i, j)$ selon $u$ et $v$). Sur une zone régulière (grille quadrangulaire), les masques d'une surface B-Spline bicubique ($k = 4$) s'obtiennent par produit extérieur des masques univariés $\frac{1}{8}[1, 6, 1]$ et $\frac{1}{2}[1, 1]$ :
+    \begin{itemize}
+        \item \textbf{Nouveau point de face} (impair en $u$, impair en $v$) :
+        \begin{equation}
+            M_{\text{face}} = \frac{1}{2}\begin{bmatrix} 1 \\ 1 \end{bmatrix} \otimes \frac{1}{2}\begin{bmatrix} 1 & 1 \end{bmatrix} = \frac{1}{4}\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}.
+        \end{equation}
+        \item \textbf{Nouveau point d'arête} (impair en $u$, pair en $v$) :
+        \begin{equation}
+            M_{\text{arête}} = \frac{1}{8}\begin{bmatrix} 1 \\ 6 \\ 1 \end{bmatrix} \otimes \frac{1}{2}\begin{bmatrix} 1 & 1 \end{bmatrix} = \frac{1}{16}\begin{bmatrix} 1 & 1 \\ 6 & 6 \\ 1 & 1 \end{bmatrix}.
+        \end{equation}
+        \item \textbf{Ancien sommet repositionné} (pair en $u$, pair en $v$) :
+        \begin{equation}
+            M_{\text{sommet}} = \frac{1}{8}\begin{bmatrix} 1 \\ 6 \\ 1 \end{bmatrix} \otimes \frac{1}{8}\begin{bmatrix} 1 & 6 & 1 \end{bmatrix} = \frac{1}{64}\begin{bmatrix} 1 & 6 & 1 \\ 6 & 36 & 6 \\ 1 & 6 & 1 \end{bmatrix}.
+        \end{equation}
+    \end{itemize}
+\end{prop}
