@@ -139,14 +139,70 @@ Pour manipuler ces formes, on introduit une famille de \emph{points de contrôle
 % ----------------------------------------------------------------------
 \subsection{Interpolation vs Approximation}
 
-La première approche, naturelle, consiste à chercher une courbe qui \emph{interpole} strictement tous les points de contrôle. Cependant, l'interpolation polynomiale globale (comme celle de Lagrange) devient rapidement instable à mesure que le nombre de points augmente. Comme l'illustre la Figure~\ref{fig:lagrange_runge} avec le phénomène de Runge, le polynôme produit de fortes oscillations parasites aux extrémités et s'échappe largement de l'enveloppe convexe des données.
+La première approche, naturelle, consiste à chercher une courbe qui \emph{interpole} (i.e passe par chaque point) strictement tous les points de contrôle. Cependant, l'interpolation polynomiale globale (comme celle de Lagrange) devient rapidement instable à mesure que le nombre de points augmente. Comme l'illustre la Figure~\ref{fig:lagrange_runge} avec le phénomène de Runge, le polynôme produit de fortes oscillations parasites aux extrémités et s'échappe largement de l'enveloppe convexe des données.
 
 \begin{figure}[htbp]
     \centering
-    -- Ajouter figure --
-    \caption{}
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=10.5cm,
+            height=5.6cm,
+            axis lines=middle,
+            xlabel={$x$},
+            ylabel={$y$},
+            label style={font=\scriptsize},
+            tick label style={font=\tiny},
+            xmin=-1.08, xmax=1.08,
+            ymin=-0.35, ymax=2.25,
+            xtick={-1, -0.5, 0, 0.5, 1},
+            ytick={0, 0.5, 1, 1.5, 2},
+            grid=both,
+            grid style={line width=.1pt, draw=gray!20},
+            major grid style={line width=.2pt, draw=gray!40},
+            legend style={
+                at={(0.5, 1.04)},
+                anchor=south,
+                font=\scriptsize,
+                draw=gray!50,
+                fill=white
+            },
+            legend columns=3,
+            domain=-1:1,
+            samples=200
+        ]
+            % Bande de l'enveloppe convexe des ordonnées [0, 1]
+            \addplot[draw=none, fill=blue!7, forget plot] coordinates {(-1, 0) (1, 0) (1, 1) (-1, 1)} \closedcycle;
+            \addplot[densely dashed, blue!45!black, thin, forget plot] coordinates {(-1, 1) (1, 1)};
+
+            % Fonction cible de Runge f(x) = 1 / (1 + 25x^2)
+            \addplot[thick, blue!80!black] { 1 / (1 + 25 * x^2) };
+            \addlegendentry{Cible $f(x)$}
+
+            % Interpolant de Lagrange P_10(x) sous forme factorisée de Newton (exacte et stable)
+            \addplot[very thick, red!85!black] {
+                1 / (1 + 25 * x^2) - 220.941742 * (x^2) * (x^2 - 0.04) * (x^2 - 0.16) * (x^2 - 0.36) * (x^2 - 0.64)
+            };
+            \addlegendentry{Interpolant $P_{10}(x)$}
+
+            % 11 points d'interpolation équidistants sur [-1, 1]
+            \addplot[only marks, mark=*, mark size=1.8pt, blue!75!black] coordinates {
+                (-1.0, 0.0384615)
+                (-0.8, 0.0588235)
+                (-0.6, 0.1000000)
+                (-0.4, 0.2000000)
+                (-0.2, 0.5000000)
+                ( 0.0, 1.0000000)
+                ( 0.2, 0.5000000)
+                ( 0.4, 0.2000000)
+                ( 0.6, 0.1000000)
+                ( 0.8, 0.0588235)
+                ( 1.0, 0.0384615)
+            };
+            \addlegendentry{Points $(x_i, f(x_i))$}
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Phénomène de Runge en interpolation de Lagrange de degré $10$ ($11$ points équidistants sur $[-1, 1]$) : bien que le polynôme $P_{10}$ passe exactement par chaque point de contrôle, de violentes oscillations apparaissent aux bords et sortent largement de l'enveloppe convexe des données (zone bleutée).}
     \label{fig:lagrange_runge}
-    % TODO : Ajouter figure interpolation de Lagrange. 
 \end{figure}
 
 Face à ces limites, on privilégie l'approche par \emph{approximation}. Plutôt que d'imposer le passage par chaque point intermédiaire, on utilise les points de contrôle comme des "attracteurs". On garantit ainsi le lissage, la stabilité numérique et le respect strict des contraintes géométriques énoncées ci-dessus.
