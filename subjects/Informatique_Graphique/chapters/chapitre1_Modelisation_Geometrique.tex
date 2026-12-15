@@ -758,14 +758,13 @@ Les B-Splines permettent de pallier le principal défaut des courbes de Bézier 
     \end{figure}
 \end{example}
 
-% % ----------------------------------------------------------------------
-% \subsection{Formes rationnelles et NURBS}
+% ----------------------------------------------------------------------
+\subsection{Formes rationnelles et NURBS}
 
-% Bien que les B-Splines polynomiales résolvent le problème du contrôle local et de l'aplatissement, elles souffrent d'une limitation algébrique majeure : l'impossibilité intrinsèque de modéliser exactement les coniques[cite: 1].
+En conception assistée par ordinateur (CAO), les primitives géométriques circulaires (cylindres de perçage, congés de raccordement, tores) sont omniprésentes.
 
-% \subsubsection{Limitation des représentations polynomiales sur les coniques}
+Bien que les B-Splines polynomiales résolvent le problème du contrôle local et de l'aplatissement, elles souffrent d'une limitation majeure en CAO : l'impossibilité de représenter exactement les coniques (cercles, cylindres, tores), car l'équation implicite $x(u)^2 + y(u)^2 = 1$ n'admet aucune solution polynomiale non constante.
 
-% En conception assistée par ordinateur (CAO), les primitives géométriques circulaires (cylindres de perçage, congés de raccordement, tores) sont omniprésentes. Or, le résultat suivant montre qu'une courbe polynomiale ne peut pas tracer rigoureusement un cercle.
 
 % \begin{proposition}[Impossibilité du cercle polynomial]
 %     Il n'existe aucun couple de polynômes réels non constants $(x, y) \in \R[X]^2$ tel que la courbe paramétrée $u \mapsto (x(u), y(u))$ trace un arc de cercle non trivial.
@@ -793,42 +792,91 @@ Les B-Splines permettent de pallier le principal défaut des courbes de Bézier 
 %     Or, $\deg(1) = 0$, ce qui conduit à une contradiction directe ($2d = 0$). Ainsi, les seuls polynômes vérifiant cette relation sont constants : aucun arc continu de cercle ne peut être tracé de façon purement polynomiale.
 % \end{proof}
 
-% \subsubsection{Définition des NURBS}
+\begin{proposition}[Vecteurs nodaux rationnels]
+    Pour contourner ce verrou, on autorise les fonctions de base $R_i^k(u)$ prendre des valeurs \emph{rationnelles} (i.e dans $\Q$) en introduisant un dénominateur commun $W(u)$ :
+    \begin{equation}
+        x(u) = \frac{X(u)}{W(u)}, \quad y(u) = \frac{Y(u)}{W(u)}.
+    \end{equation}
+    L'équation du cercle unité devient alors : 
+    \begin{equation}
+        X(u)^2 + Y(u)^2 = W(u)^2,
+    \end{equation}
+    qui admet des solutions polynomiales exactes dès le degré $2$ (par exemple $X(u) = 1 - u^2$, $Y(u) = 2u$ et $W(u) = 1 + u^2$, correspondant au paramétrage $u = \tan(\theta/2)$).
+\end{proposition}
 
-% Pour contourner ce verrou, on passe à des \emph{fractions rationnelles} en autorisant un dénominateur commun $W(u)$ :
-% \begin{equation}
-%     x(u) = \frac{X(u)}{W(u)}, \quad y(u) = \frac{Y(u)}{W(u)}.
-% \end{equation}
-% L'équation du cercle unité devient alors une identité pythagoricienne dans $\R[X]$ :
-% \begin{equation}
-%     X(u)^2 + Y(u)^2 = W(u)^2,
-% \end{equation}
-% qui admet des solutions polynomiales non triviales de degré 2 (liées aux formules classiques en $t = \tan(\theta/2)$ : $X(u) = 1 - u^2$, $Y(u) = 2u$ et $W(u) = 1 + u^2$).
+Cette formulation conduit naturellement aux \emph{NURBS} (\emph{Non-Uniform Rational B-Splines}).
 
-% Cette formulation conduit naturellement aux \emph{NURBS} (\emph{Non-Uniform Rational B-Splines})[cite: 1].
-
-% \begin{definition}[Courbe NURBS]
-%     Soit une famille de $n+1$ points de contrôle $(P_0, \dots, P_n) \in \mathcal{E}^{n+1}$, un vecteur nodal $U$ et des fonctions de base B-Splines $N_i^k(u)$ d'ordre $k$ associées[cite: 1]. On associe à chaque point de contrôle un \emph{poids} scalaire strictement positif $w_i > 0$[cite: 1].
+\begin{definition}[Courbe NURBS]
+    Soit une famille de $n+1$ points de contrôle $(P_0, \dots, P_n) \in \mathcal{E}^{n+1}$, un vecteur nodal $U$ et des fonctions de base B-Splines $N_i^k(u)$ d'ordre $k$ associées. On associe à chaque point de contrôle un \emph{poids} scalaire strictement positif $w_i > 0$.
     
-%     La \emph{courbe NURBS} associée est l'application paramétrique définie par :
-%     \begin{equation}
-%         \boxed{P(u) = \frac{\sum_{i=0}^n w_i N_i^k(u) P_i}{\sum_{i=0}^n w_i N_i^k(u)} = \sum_{i=0}^n R_i^k(u) P_i}
-%     \end{equation}
-%     où les fonctions de base rationnelles $R_i^k$ sont données par[cite: 1] :
-%     \begin{equation}
-%         R_i^k(u) = \frac{w_i N_i^k(u)}{\sum_{j=0}^n w_j N_j^k(u)}.
-%     \end{equation}
-% \end{definition}
+    La \emph{courbe NURBS} associée est l'application paramétrique définie par :
+    \begin{equation}
+        \boxed{P(u) = \frac{\sum_{i=0}^n w_i N_i^k(u) P_i}{\sum_{i=0}^n w_i N_i^k(u)} = \sum_{i=0}^n R_i^k(u) P_i}
+    \end{equation}
+    où les fonctions de base rationnelles $R_i^k$ sont données par :
+    \begin{equation}
+        R_i^k(u) = \frac{w_i N_i^k(u)}{\sum_{j=0}^n w_j N_j^k(u)}.
+    \end{equation}
+\end{definition}
 
-% \begin{proposition}[Propriétés des NURBS]
-%     Les fonctions rationnelles $R_i^k$ et la courbe NURBS satisfont :
-%     \begin{enumerate}
-%         \item \textbf{Partition de l'unité et positivité :} pour tout $u$ sur le domaine valide, $\sum_{i=0}^n R_i^k(u) = 1$ et $R_i^k(u) \ge 0$, garantissant le confinement strict dans l'enveloppe convexe locale des points de contrôle.
-%         \item \textbf{Généralisation des B-Splines :} si tous les poids sont égaux ($w_i = w > 0$), les termes se simplifient et on retrouve la B-Spline polynomiale classique.
-%         \item \textbf{Représentation exacte des coniques :} le choix adéquat de poids permet de tracer rigoureusement des cercles, ellipses et hyperboles avec un degré polynomial minimal ($k=3$, degré 2)[cite: 1].
-%         \item \textbf{Invariance projective :} les NURBS sont invariantes par projection perspective (essentiel pour le rendu graphique sur écran), propriété que ne possèdent pas les B-Splines polynomiales.
-%     \end{enumerate}
-% \end{proposition}
+\begin{proposition}[Propriétés des NURBS]
+    Les fonctions rationnelles $R_i^k$ et la courbe NURBS satisfont :
+    \begin{enumerate}
+        \item \textbf{Partition de l'unité et positivité :} pour tout $u$ sur le domaine valide, $\sum_{i=0}^n R_i^k(u) = 1$ et $R_i^k(u) \ge 0$, garantissant le confinement strict dans l'enveloppe convexe locale des points de contrôle.
+        \item \textbf{Généralisation des B-Splines :} si tous les poids sont égaux ($w_i = w > 0$), les termes se simplifient et on retrouve la B-Spline polynomiale classique.
+        \item \textbf{Représentation exacte des coniques :} le choix adéquat de poids permet de tracer rigoureusement des cercles, ellipses et hyperboles avec un degré polynomial minimal ($k=3$, degré 2).
+        \item \textbf{Invariance projective :} les NURBS sont invariantes par projection perspective (essentiel pour le rendu graphique sur écran), propriété que ne possèdent pas les B-Splines polynomiales.
+    \end{enumerate}
+\end{proposition}
+
+\begin{example}[Construction exacte d'un quart de cercle]
+    On souhaite tracer le quart de cercle unité dans le premier quadrant à l'aide d'une courbe NURBS quadratique ($k=3$, vecteur nodal clampé $U = (0,0,0,1,1,1)$, se réduisant ici à une courbe de Bézier rationnelle de degré $2$). On choisit trois points de contrôle $P_0 = (1,0)$, $P_1 = (1,1)$ (intersection des tangentes aux extrémités) et $P_2 = (0,1)$, munis des poids $w_0 = 1$, $w_1 = \frac{\sqrt{2}}{2} = \cos\left(\frac{\pi}{4}\right)$ et $w_2 = 1$ (Figure~\ref{fig:nurbs_circle}) :
+    \begin{equation}
+        P(u) = \frac{(1-u)^2 P_0 + 2 u(1-u)\frac{\sqrt{2}}{2} P_1 + u^2 P_2}{(1-u)^2 + \sqrt{2}\,u(1-u) + u^2}
+        = \frac{1}{1 + (\sqrt{2}-2)u(1-u)}
+        \begin{pmatrix}
+            (1-u)^2 + \sqrt{2}\,u(1-u) \\
+            \sqrt{2}\,u(1-u) + u^2
+        \end{pmatrix}.
+    \end{equation}
+    On vérifie directement que $x(u)^2 + y(u)^2 = 1$ pour tout $u \in [0, 1]$. Modifier uniquement le poids central $w_1$ agit comme un curseur d'attraction vers $P_1$ permettant de basculer continûment d'une ellipse ($w_1 < \frac{\sqrt{2}}{2}$) à un cercle ($w_1 = \frac{\sqrt{2}}{2}$), une parabole ($w_1 = 1$, cas polynomial) ou une hyperbole ($w_1 > 1$).
+\end{example}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[scale=2.6]
+        % Axes
+        \draw[->, >=stealth, gray!70] (-0.1, 0) -- (1.25, 0) node[right, font=\scriptsize, black] {$x$};
+        \draw[->, >=stealth, gray!70] (0, -0.1) -- (0, 1.25) node[above, font=\scriptsize, black] {$y$};
+
+        % Enveloppe convexe
+        \fill[blue!7] (0,0) -- (1,0) -- (1,1) -- (0,1) -- cycle;
+
+        % Polygone de contrôle
+        \draw[dashed, gray!70, thick] (1,0) -- (1,1) -- (0,1);
+
+        % Quart de cercle exact (w1 = sqrt(2)/2)
+        \draw[very thick, red!85!black] (1,0) arc (0:90:1);
+
+        % Parabole polynomiale (w1 = 1) pour comparaison
+        \draw[thick, blue!75!black, densely dotted] (1,0) .. controls (1, 0.6667) and (0.6667, 1) .. (0,1);
+
+        % Hyperbole (w1 = 2.5)
+        \draw[thick, orange!90!black, dashed] (1,0) .. controls (1, 0.8333) and (0.8333, 1) .. (0,1);
+
+        % Annotations des courbes
+        \node[font=\scriptsize, red!85!black, align=left] at (0.38, 0.56) {Cercle exact\\($w_1 = \frac{\sqrt{2}}{2}$)};
+        \node[font=\scriptsize, blue!75!black] at (0.58, 0.84) {$w_1 = 1$};
+        \node[font=\scriptsize, orange!90!black] at (0.93, 0.93) [below left] {$w_1 > 1$};
+
+        % Points de contrôle
+        \filldraw[fill=blue!75!black, draw=black] (1,0) circle (0.9pt) node[below, font=\scriptsize] {$P_0(1,0)$};
+        \filldraw[fill=blue!75!black, draw=black] (1,1) circle (0.9pt) node[above right, font=\scriptsize] {$P_1(1,1)$};
+        \filldraw[fill=blue!75!black, draw=black] (0,1) circle (0.9pt) node[left, font=\scriptsize] {$P_2(0,1)$};
+    \end{tikzpicture}
+    \caption{Modélisation exacte d'un quart de cercle par courbe NURBS quadratique ($w_0 = w_2 = 1$, $w_1 = \frac{\sqrt{2}}{2}$) et influence géométrique du poids central $w_1$ sur la nature de la conique.}
+    \label{fig:nurbs_circle}
+\end{figure}
 
 % ======================================================================
 % Section 3 : Modélisation de surfaces
