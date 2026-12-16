@@ -1,184 +1,349 @@
 \minitoc 
 
-% ========================================================================================================
+% ==============================================================================
+% Introduction 
+
+% TODO : Add introduction here
+
+% ==============================================================================
 % Architecture des systèmes de RAP
 
 \section{Architecture des Systèmes de Reconnaissance Vocale (RAP)}
 
-\subsection{Sources de variabilité et chaîne de traitement}
+Un signal de parole est une onde accoustique très variable. Deux personnes ne prononceront jamais un même mot à la même vitesse avec la même tonalité, la même hauteur de voix ou le même bruit de fond. 
+Les sons produits s'influencent aussi entre-eux via la \emph{coarticulation} : lors de l'élocution, on prépare déjà la bouche pour la voyelle suivante lorsque l'on prononce une consonne. 
 
-Un système de Reconnaissance Automatique de la Parole (RAP) extrait une séquence de mots à partir d'un signal acoustique de parole. La difficulté réside dans les variabilités acoustiques (bruit, coarticulation), prosodiques (durée, intonation), lexicales et syntaxiques.
+Ainsi, pour passer d'une onde sonore brute à du texte, on sépare le processus de traitement de celle-ci en deux étapes distinctes :
+\begin{itemize} 
+    \item \textbf{La paramétrisation} : qui consiste à compresser l'onde sonore en une suite de vecteurs denses pertinents (toutes les 10 ms environ), qui capturent le timbre de la voix sans le bruit de fond. 
+    \item \textbf{La Prise de décision} : qui croise les indices accoustiques pour en déduire le son exact prononcé en croisant trois niveaux de connaissances pour lever toute ambiguïté :
+    \begin{enumerate}
+        \item \emph{L'accoustique} : quel son élémentaire (phonème) correspond à ce vecteur ? 
+        \item \emph{Le lexique} : quelle suite de phonèmes forme un vrai mot du dictionnaire ?
+        \item \emph{La syntaxe} : quelle suite de mots a du sens ?
+    \end{enumerate}
+\end{itemize}
 
-\begin{figure}[htbp]
+En pratique, à l'écrit, on regroupera les phonèmes français en 5 classes acoustiques majeures représentées di-dessous.
+
+\begin{table}[htbp]
     \centering
     \small
-    \textsf{Signal} $\longrightarrow$ \fbox{Prétraitement} $\xrightarrow{\text{Vecteurs } y_t}$ \fbox{Analyse acoustique} $\xrightarrow{\text{Phonèmes}}$ \fbox{Décodage lexical} $\xrightarrow{\text{Mots}}$ \fbox{Décodage syntaxique} $\longrightarrow$ \textsf{Texte}
-    \caption{Pipeline classique d'un système de reconnaissance de formes vocales.}
-\end{figure}
+    \begin{tabularx}{\textwidth}{c l l >{\raggedright\arraybackslash}X}
+        \toprule
+        \textbf{Code} & \textbf{Classe} & \textbf{Mécanisme} & \textbf{Phonèmes associés (API)} \\
+        \midrule
+        \texttt{/O/} & Occlusives & Blocage total puis relâchement & \texttt{/p/, /t/, /k/, /b/, /d/, /g/} \\
+        \texttt{/F/} & Fricatives & Friction de l'air (turbulence) & \texttt{/f/, /s/, /S/ (ch), /v/, /z/, /Z/ (j)} \\
+        \texttt{/N/} & Nasales & Résonance fosses nasales & \texttt{/m/, /n/, /J/ (gn), /N/ (ng)} \\
+        \texttt{/L/} & Liquides & Écoulement latéral ou roulé & \texttt{/l/, /R/} \\
+        \texttt{/V/} & Voyelles \& semi-voyelles & Conduit vocal ouvert (voisé) & \texttt{/a, e, E, i, o, O, u, y, 2, 9, @/}, nasales, \texttt{/j, w, H/} \\
+        \bottomrule
+    \end{tabularx}  
+    \caption{Regroupement des phonèmes du français en 5 classes acoustiques majeures.}
+\end{table}
 
-% ========================================================================================================
+% =======================================================================
 % Paramétrisation MFCC
 
-\section{Paramétrisation Acoustique : Coefficients MFCC}
+\section{Paramétrisation Acoustique}
 
-L'analyse de parole s'effectue sur des trames courtes et stationnaires de durée $\approx 20\text{ ms}$ avec un recouvrement de $50\%$.
+Dans cette section, nous présentons les principales méthodes utilisées en paramétrisation acoustique correspondant à la représentation du signal sonore dans un espace latent. Avant de proposer de telles méthodes, intéressons-nous à la construction du signal sonore pour en tirer une première hypothèse de modélisation. 
 
-\begin{definition}[Algorithme d'extraction des MFCC]
-    L'obtention des coefficients \emph{Mel-Frequency Cepstral Coefficients} (MFCC) suit la cascade :
+\subsection{Modèle Source-Filtre et Analyse Cepstrale}
+
+Lorsque l'on traite des signaux vocaux, il est intéressant de bien comprendre comment celui-ci est produit par l'être humain. Pour cela, il convient de séparer deux phénomènes physiques très différents :
+\begin{enumerate}
+    \item \textbf{La source} : Les cordes vocales produisent un signal sonore  quasi-périodique à la fréquence fondamentale $F_0$ (autour de ~100 Hz chez un homme, et 200 Hz chez une femme). Ce signal se caractérise par des stries fines (harmoniques) dans le spectre, qui indiquent qui parle ou sur quelle note, mais pas quel phonème est prononcé.
+    \item \textbf{Le filtre} : effectué par le conduit vocal (gorge, langue, lèvres), sa forme géométrique crée des résonances larges appelées \emph{formants}. C'est uniquement cette enveloppe spectrale lisse qui distingue un \texttt{/a/} d'un \texttt{/i/} ou d'un \texttt{/s/}.
+\end{enumerate}
+
+Concrètement, ce mélange se traduit par une convolution entre la source $e(n)$ et le filtre $h(n)$ produisant le signal sonore enregistré : 
+\begin{equation}
+    s(n) = e(n) * h(n) \overset{\mathcal{F}}{\longleftrightarrow} S(f) = E(f) \cdot H(f)
+\end{equation}
+
+Pour séparer l'enveloppe du conduit vocal de l'excitation des cordes vocales, on applique une analyse homomorphique appelée \emph{analyse cepstrale}. 
+
+\begin{proposition}[Analyse cepstrale]
+    L'analyse homomorphique permet de séparer additivement la source et le filtre à partir du spectre du signal en deux étapes :
     \begin{enumerate}
-        \item \textbf{Préaccentuation} : filtre passe-haut $y(n) = x(n) - \alpha x(n-1)$ (avec $\alpha \approx 0{,}97$) pour compenser la chute spectrale d'environ $-6\text{ dB/octave}$ due au rayonnement des lèvres.
-        \item \textbf{Fenêtrage de Hamming} : limitation temporelle réduisant la fuite spectrale.
-        \item \textbf{Spectre TFD (FFT)} : calcul de la transformée de Fourier rapide sur chaque trame.
-        \item \textbf{Banc de filtres de Mel} : banc de filtres triangulaires espacés linéairement sous $1000\text{ Hz}$ et logarithmiquement au-delà (échelle psychoacoustique de Mel) :
-            \begin{equation}
-                \text{Mel}(f) = 2595 \log_{10}\left(1 + \frac{f}{700}\right)
-            \end{equation}
-        \item \textbf{Compression logarithmique} : calcul du logarithme de l'énergie en sortie de chaque filtre.
-        \item \textbf{Transformée en Cosinus Discrète (DCT)} : décolrélation spectrale équivalente à une TFD inverse.
+        \item \textbf{Passage au logarithme} : transforme le produit spectral en une somme additive :
+        \begin{equation}
+            \log |S(f)| = \log |E(f)| + \log |H(f)|
+        \end{equation}
+        Dans le log-spectre, $\log|H(f)|$ forme une enveloppe spectrale qui varie \emph{lentement} avec la fréquence $f$, tandis que $\log|E(f)|$ introduit des harmoniques qui oscillent \emph{rapidement} à la période $F_0$.
+        \item \textbf{Transformée de Fourier inverse} : par linéarité de $\mathcal{F}^{-1}$, cette opération ramène la somme dans un pseudo-domaine temporel appelé domaine des \textbf{quefrences} (anagramme de fréquences) :
+        \begin{equation}
+            c(\tau) = \mathcal{F}^{-1}\big\{\log |S(f)|\big\} = \mathcal{F}^{-1}\big\{\log |E(f)|\big\} + \mathcal{F}^{-1}\big\{\log |H(f)|\big\}
+        \end{equation}
     \end{enumerate}
-    On retient en pratique les $n_0 \leqslant 13$ à $30$ premiers coefficients cepstraux (le premier coefficient $c_0$, reflet de l'énergie globale, étant souvent traité séparément).
+\end{proposition}
+
+\begin{remark}[Séparation par troncature quefrentielle - \emph{liftrage}]
+    La projection par $\mathcal{F}^{-1}$ sépare physiquement les deux composantes sur l'axe des quefrences $\tau$ :
+    \begin{itemize}
+        \item Les \emph{basses quefrences} ($n \in [1, n_0']$ avec $n_0' < 30$) capturent les variations lentes de $\log|H(f)|$, c'est-à-dire la géométrie du conduit vocal (le phonème).
+        \item Les \emph{hautes quefrences} contiennent un pic isolé en $n_0 = F_e / F_0$ correspondant à la période fondamentale du pitch (ex. $n_0 \approx 100$ pour $F_0 = 160\text{ Hz}$ à $F_e = 16\text{ kHz}$).
+    \end{itemize}
+    Tronquer le cepstre aux premiers coefficients permet donc d'isoler le timbre phonétique tout en éliminant la hauteur de voix du locuteur.
+\end{remark}
+
+\subsection{Algorithme d'extraction des coefficients MFCC}
+
+Si l'analyse cepstrale pose les bases mathématiques de la séparation source-filtre, son application directe à un signal de parole nécessite d'intégrer deux contraintes supplémentaires : 
+\begin{itemize} 
+    \item La non-stationnarité : un signal de parole change de phonème toutes les 50ms à 100ms. Calculer une FFT sur le signal entier mélangerait tous les sons. Il faut donc découper celui-ci avec un recouvrement (ex: $50\%$) entre chaque trame pour ne pas exclure de phonèmes. 
+    \item La sensibilité psychoacoustique : les lèvres étouffent les consonnes aiguës par rapport aux voyelles graves et l'oreille humaine distingue très finement la différence entre $200\text{ Hz}$ et $400\text{ Hz}$, mais perçoit à peine la différence entre $5200\text{ Hz}$ et $5400\text{ Hz}$.
+\end{itemize}
+
+Les \textbf{MFCC} (\emph{Mel-Frequency Cepstral Coefficients}) répondent à ces deux enjeux en projetant le cepstre sur une échelle fréquentielle perceptuelle.
+Sur l'échelle d'une phrase, les articulateurs (langue, lèvres, voile du palais) sont en mouvement permanent : le signal est globalement non stationnaire. Toutefois, sur un intervalle très court de l'ordre de $20\text{ ms}$ (soit $N = 1024$ échantillons pour un échantillonnage classique), la configuration du conduit vocal peut être considérée comme figée. 
+
+\begin{proposition}
+    On analyse le signal à l'aide d'une fenêtre glissante de durée approximative de $20\text{ ms}$ avec un recouvrement de $50\%$ (un décalage de $10\text{ ms}$, soit $512$ échantillons). Ce recouvrement garantit qu'aucun événement transitoire bref (comme l'explosion d'une consonne occlusive \texttt{/p/} ou \texttt{/t/}) ne soit coupé en deux ou perdu aux frontières d'une trame.
+\end{proposition}
+
+La méthode définie ci-dessous permet donc de construire ces coefficients MFCC qui représentent chaque trame en un vecteur d'une dizaine de coefficients. 
+
+\begin{definition}[Pipeline d'extraction des MFCC]
+    Pour chaque trame temporelle $x(n)$ de longueur $N$, le vecteur de paramètres acoustiques est obtenu par la cascade de six opérations successives :
+    \begin{enumerate}
+        \item \textbf{Préaccentuation} : on applique un filtre numérique passe-haut du premier ordre :
+        \begin{equation}
+            y(n) = x(n) - \alpha x(n-1) \quad \text{avec } \alpha \in [0.95, 0.97]
+        \end{equation}
+        Physiquement, le rayonnement acoustique aux lèvres atténue naturellement les hautes fréquences d'environ $-6\text{ dB/octave}$. La préaccentuation réhausse les aigus afin d'équilibrer l'énergie spectrale et de mieux caractériser les consonnes fricatives.
+
+        \item \textbf{Fenêtrage de Hamming} : la trame est multipliée point par point par la fenêtre d'apodisation de Hamming :
+        \begin{equation}
+            w(n) = 0.54 - 0.46\cos\left(\frac{2\pi n}{N-1}\right), \quad n \in \llbracket 0, N-1 \rrbracket
+        \end{equation}
+        Cette pondération ramène doucement le signal vers zéro aux deux extrémités de la trame, évitant ainsi les discontinuités brusques responsables de fuites spectrales (\emph{spectral leakage}) lors du calcul de Fourier.
+
+        \item \textbf{Transformée de Fourier Rapide (FFT)} : on calcule le spectre discret $X(m)$ de la trame fenêtrée et l'on conserve uniquement son spectre d'amplitude $|X(m)|$ (ou de puissance $|X(m)|^2$). L'oreille humaine étant peu sensible à la phase sur des fenêtres courtes, celle-ci est écartée.
+
+        \item \textbf{Filtrage sur l'échelle de Mel} : la résolution fréquentielle de l'oreille humaine est fine dans les graves mais diminue fortement dans les aigus. Pour reproduire ce comportement, on regroupe les raies de la FFT à travers un banc de filtres triangulaires qui se chevauchent, espacés linéairement sous $1000\text{ Hz}$ et logarithmiquement au-dessus. La correspondance entre fréquence physique $f$ (en Hz) et fréquence perceptuelle $m$ (en Mels) est donnée par :
+        \begin{equation}
+            \text{Mel}(f) = 2595 \log_{10}\left(1 + \frac{f}{700}\right)
+        \end{equation}
+        À la sortie de chaque filtre triangulaire $k$, on somme l'énergie spectrale pondérée pour obtenir un scalaire $E_k$.
+
+        \item \textbf{Compression logarithmique} : on prend le logarithme de l'énergie en sortie de chaque filtre de Mel ($\log E_k$). Cette étape remplit un double rôle : elle imite la perception logarithmique de l'intensité sonore par l'audition humaine (échelle en décibels) et transforme le produit \emph{source $\times$ filtre} en une somme additive.
+
+        \item \textbf{Transformée en Cosinus Discrète (DCT)} : on applique enfin une DCT sur le vecteur des log-énergies de Mel pour revenir dans le domaine des quefrences :
+        \begin{equation}
+            c_n = \sum_{k=1}^{M} \log(E_k) \cos\left[\frac{\pi n}{M}\left(k - \frac{1}{2}\right)\right]
+        \end{equation}
+        Outre son rôle de transformée inverse, la DCT agit comme une transformation orthogonale qui \textbf{décorrèle} les coefficients issus des filtres de Mel chevauchants.
+    \end{enumerate}
 \end{definition}
 
-% ========================================================================================================
+\begin{remark}[Sélection des coefficients et dynamique temporelle ($\Delta, \Delta\Delta$)]
+    En sortie de la DCT, l'information utile est fortement concentrée dans les premiers indices :
+    \begin{itemize}
+        \item \textbf{Troncature cepstrale} : on conserve uniquement les $12$ à $13$ premiers coefficients ($c_1, \dots, c_{12}$), ce qui suffit à décrire l'enveloppe lisse du conduit vocal tout en rejetant les variations rapides liées au pitch. Le premier terme $c_0$, qui reflète uniquement l'énergie globale de la trame, est généralement écarté (ou traité à part pour la détection d'activité vocale).
+        \item \textbf{Ajout des dérivées temporelles} : chaque trame étant analysée isolément, les coefficients statiques ignorent l'évolution du son dans le temps. Pour capturer les transitions de coarticulation, on concatène au vecteur statique ses dérivées première ($\Delta$, vitesse d'évolution spectrale) et seconde ($\Delta\Delta$, accélération), aboutissant classiquement à un vecteur acoustique ${y}_t \in \mathbb{R}^{36}$ ou $\mathbb{R}^{39}$.
+    \end{itemize}
+\end{remark}
+
+% ===========================================================================
 % Modélisation statistique et GMM
 
-\section{Modélisation Statistique et Modèles de Mélanges de Gaussiennes (GMM)}
+\section{Modélisation Statistique et Classification Acoustique}
 
-\subsection{Cadre Bayésien et Détection d'Activité Vocale (VAD)}
+Une fois le signal paramétré en une séquence d'observations acoustiques $O = (y_1, y_2, \dots, y_T)$ avec $y_t \in \mathbb{R}^d$, le système doit associer ces vecteurs à des unités linguistiques (classes phonétiques, phonèmes ou mots). On utilise pour cela des modèles \emph{non déterministes} dont l'objectif est d'estimer des paramètres de courbes gaussiennes décrivant au mieux les données issues de la phase de paramétrisation. 
 
-Pour classer une observation $y \in \R^d$ parmi $K$ classes, la règle du Maximum a Posteriori (MAP) s'écrit :
+\subsection{Formulation Bayésienne de la Reconnaissance}
+
+En reconnaissance automatique de la parole, l'objectif est de déterminer la séquence de mots (ou de classes) $W^*$ la plus probable sachant la suite de vecteurs acoustiques observés $O$. Cela revient donc à maximiser l'équation suivante :
 \begin{equation}
-    s^*(y) = \arg\max_{k} P(k|y) = \arg\max_{k} \frac{P(y|k) P(k)}{P(y)} = \arg\max_{k} P(y|k) P(k)
+    W^* = \arg\max_W P(W \mid O)
 \end{equation}
-Pour la Détection d'Activité Vocale (VAD), l'observation scalaire est l'énergie court-terme $y = \frac{1}{N} \sum s_n^2$. Le test binaire Parole / Non-Parole se réduit à une comparaison à un seuil optimal $y^*$ séparant les deux gaussiennes $\mathcal{N}(m_P, \sigma_P^2)$ et $\mathcal{N}(m_{NP}, \sigma_{NP}^2)$.
+Que l'on peut séparer en deux composantes grâce au théorème de Bayes : 
+\begin{align}
+    W^* &= \arg\max_W P(W \mid O) \\ 
+    &= \arg\max_W \frac{P(O \mid W) P(W)}{P(O)} \\
+    &= \arg\max_W \underbrace{P(O \mid W)}_{\text{Modèle acoustique}} \cdot \underbrace{P(W)}_{\text{Modèle de langage}}
+\end{align}
 
-\subsection{Mélange de Gaussiennes (GMM) et Algorithme EM}
+Le terme $P(O)$ est indépendant de $W$ et peut donc être ignoré lors de la maximisation. Cette décomposition sépare deux sources de connaissances complémentaires :
+\begin{itemize}
+    \item \textbf{Le modèle acoustique $P(O \mid W)$} : évalue la vraisemblance que la suite d'unités $W$ génère les vecteurs MFCC $O$.
+    \item \textbf{Le modèle de langage $P(W)$} : mesure la probabilité \emph{a priori} de la séquence $W$ dans la langue cible, permettant de lever les ambiguïtés entre séquences homophones.
+\end{itemize}
 
-Pour modéliser la variabilité acoustique d'un son continu, la densité d'émission est décomposée en un mélange de $M$ composantes gaussiennes :
+\subsection{Détection d'Activité Vocale (VAD)}
+
+Avant de classifier les trames, il est nécessaire d'éliminer les segments de silence ou de bruit stationnaire afin de réduire le coût de calcul et d'éviter les fausses insertions. La \textbf{VAD} (\emph{Voice Activity Detection}) repose principalement sur le suivi de l'énergie à court terme de chaque trame :
 \begin{equation}
-    P(y|k) = \sum_{i=1}^M \alpha_k^i \, \mathcal{N}\left(y; m_k^i, \Sigma_k^i\right) \quad \text{avec } \sum_{i=1}^M \alpha_k^i = 1
+    E_t = \frac{1}{N} \sum_{n=0}^{N-1} x_t(n)^2
 \end{equation}
+En comparant $E_t$ (ou son logarithme, directement lié au coefficient cepstral $c_0$) à un seuil adaptatif estimé sur le bruit de fond, on segmente le signal en zones actives (parole) et inactives (silence).
 
-\begin{theorem}[Algorithme Expectation-Maximization (EM)]
-    L'estimation des paramètres $\{\alpha_i, m_i, \Sigma_i\}$ s'effectue itérativement :
-    \begin{enumerate}
-        \item \textbf{Initialisation} : tirage initial des moyennes par partitionnement de Lloyd / $K$-means (Vector Quantization - VQ), $\Sigma_i = I$ et $\alpha_i = 1/M$.
-        \item \textbf{Étape E (Estimation)} : calcul des probabilités a posteriori d'appartenance de chaque observation $y_t$ à la gaussienne $i$ :
-            \begin{equation}
-                p_k^i(t) = \frac{\alpha_k^i \mathcal{N}\left(y_t; m_k^i, \Sigma_k^i\right)}{\displaystyle \sum_{j=1}^M \alpha_k^j \mathcal{N}\left(y_t; m_k^j, \Sigma_k^j\right)}
-            \end{equation}
-        \item \textbf{Étape M (Maximisation)} : mise à jour des paramètres du mélange :
-            \begin{equation}
-                \bar{\alpha}_k^i = \frac{1}{T} \sum_{t=1}^T p_k^i(t), \qquad \bar{m}_k^i = \frac{\displaystyle \sum_{t=1}^T p_k^i(t) y_t}{\displaystyle \sum_{t=1}^T p_k^i(t)}, \qquad \bar{\Sigma}_k^i = \frac{\displaystyle \sum_{t=1}^T p_k^i(t) (y_t - \bar{m}_k^i)(y_t - \bar{m}_k^i)^T}{\displaystyle \sum_{t=1}^T p_k^i(t)}
-            \end{equation}
-    \end{enumerate}
-\end{theorem}
+\subsection{Modèles de Mélanges de Gaussiennes (GMM)}
 
-% ========================================================================================================
+Au sein d'une même classe acoustique (par exemple l'ensemble des voyelles \texttt{/V/}), la distribution des vecteurs MFCC est fortement multimodale en raison de la diversité des phonèmes regroupés et de la variabilité inter-locuteurs (homme, femme, enfant). Une loi normale unique est donc insuffisante. On utilise donc un modèle de mélange de gaussiennes pour lequel on cherchera à estimer les paramètres $\lambda$. 
+
+\begin{definition}[Modèle de Mélange de Gaussiennes — GMM]
+    Un GMM modélise la densité de probabilité d'un vecteur acoustique $y_t \in \mathbb{R}^d$ pour une classe donnée $\lambda = \{\pi_k, \mu_k, \Sigma_k\}_{k=1}^K$ comme une combinaison convexe de $K$ lois normales multivariées :
+    \begin{equation}
+        p(y_t \mid \lambda) = \sum_{k=1}^{K} \pi_k \, \mathcal{N}(y_t \mid \mu_k, \Sigma_k)
+    \end{equation}
+    où les poids du mélange vérifient $\pi_k \ge 0$ et $\sum_{k=1}^K \pi_k = 1$, et chaque composante gaussienne s'écrit :
+    \begin{equation}
+        \mathcal{N}(y_t \mid \mu_k, \Sigma_k) = \frac{1}{(2\pi)^{d/2} |\Sigma_k|^{1/2}} \exp\left( -\frac{1}{2} (y_t - \mu_k)^T \Sigma_k^{-1} (y_t - \mu_k) \right)
+    \end{equation}
+\end{definition}
+
+Intuitivement, chaque composante $k$ capture un « sous-mode » acoustique (par exemple : une gaussienne pour les voyelles graves masculines, une pour les voyelles aiguës féminines, etc.).
+
+\begin{remark}[Hypothèse de covariance diagonale]
+    Les coefficients MFCC étant décorrélés par l'application de la DCT, on restreint généralement les matrices de covariance $\Sigma_k$ à des matrices  diagonales. Cette simplification réduit le nombre de paramètres par composante de $\frac{d(d+1)}{2}$ à $d$ et accélère considérablement l'évaluation de la vraisemblance.
+\end{remark}
+
+L'apprentissage des paramètres $\lambda$ d'un GMM à partir d'un jeu d'entraînement $\{y_1, \dots, y_T\}$ ne possède pas de solution analytique fermée car la composante $z_t \in \{1, \dots, K\}$ ayant généré chaque observation $y_t$ est inconnue (variable latente). On utilise l'algorithme itératif \textbf{EM} (\emph{Expectation-Maximization}) qui alterne deux étapes jusqu'à convergence de la log-vraisemblance :
+
+\begin{enumerate}
+    \item \textbf{Étape E (Expectation)} : calcul de la responsabilité $\gamma_{t,k}$, probabilité \emph{a posteriori} que la composante $k$ ait généré l'observation $y_t$ :
+    \begin{equation}
+        \gamma_{t,k} = P(z_t = k \mid y_t, \lambda) = \frac{\pi_k \, \mathcal{N}(y_t \mid \mu_k, \Sigma_k)}{\sum_{j=1}^{K} \pi_j \, \mathcal{N}(y_t \mid \mu_j, \Sigma_j)}
+    \end{equation}
+    \item \textbf{Étape M (Maximization)} : mise à jour des paramètres en pondérant les observations par $\gamma_{t,k}$ (avec $N_k = \sum_{t=1}^T \gamma_{t,k}$) :
+    \begin{equation}
+        \pi_k^{\text{new}} = \frac{N_k}{T}, \qquad \mu_k^{\text{new}} = \frac{1}{N_k} \sum_{t=1}^{T} \gamma_{t,k} y_t, \qquad \Sigma_k^{\text{new}} = \frac{1}{N_k} \sum_{t=1}^{T} \gamma_{t,k} (y_t - \mu_k^{\text{new}})(y_t - \mu_k^{\text{new}})^T
+    \end{equation}
+\end{enumerate}
+
+\subsection{Approches GMM sans classes et avec classes}
+
+Dans le cadre de la modélisation statistique d'un locuteur $S$, deux stratégies d'apprentissage des GMM sont envisagées selon que l'on exploite ou non une information phonétique préalable :
+
+\begin{enumerate}
+    \item \textbf{Approche sans classes (\emph{class-independent})} : l'ensemble des trames actives du locuteur $S$ est regroupé sans distinction phonétique pour entraîner un unique GMM global $\lambda_S$ à $K$ composantes (typiquement $K \in [64, 512]$). Les composantes gaussiennes partitionnent alors l'espace acoustique de manière non supervisée.
+    \begin{itemize}
+        \item \emph{Avantage} : aucune transcription ni segmentation phonétique n'est requise (approche totalement indépendante du texte).
+        \item \emph{Limite} : la vraisemblance globale peut être biaisée si le contenu phonétique de l'enregistrement de test diffère fortement de celui utilisé lors de l'enrôlement.
+    \end{itemize}
+
+    \item \textbf{Approche avec classes (\emph{class-dependent})} : les trames de parole sont préalablement partitionnées en $C$ classes acoustiques ou phonétiques (par exemple les $5$ grandes classes \texttt{/O, F, N, L, V/}) à l'aide d'un système de segmentation automatique. Le modèle du locuteur $S$ est alors constitué d'un ensemble de sous-modèles spécialisés $\lambda_S = \{\lambda_{S, c}\}_{c=1}^C$, chaque $\lambda_{S, c}$ modélisant la distribution des MFCC du locuteur $S$ uniquement pour la classe $c$. Lors du test, si la trame $y_t$ est attribuée à la classe $c_t$, le score de vérification devient :
+    \begin{equation}
+        \Lambda(O) = \frac{1}{T} \sum_{t=1}^{T} \Big( \log p(y_t \mid \lambda_{S, c_t}) - \log p(y_t \mid \lambda_{\text{UBM}, c_t}) \Big)
+    \end{equation}
+    \begin{itemize}
+        \item \emph{Avantage} : comparaison acoustique fine à classe phonétique identique (\emph{à son comparable}), réduisant la sensibilité au contenu linguistique prononcé.
+        \item \emph{Limite} : nécessite un module de classification phonétique fiable en amont et un volume de données suffisant par classe lors de l'apprentissage.
+    \end{itemize}
+\end{enumerate}
+
+
+% ================================================================================
 % Alignement temporel dynamique (DTW)
 
 \section{Alignement Temporel Dynamique (DTW)}
 
-La méthode DTW (\emph{Dynamic Time Warping}) mesure la dissemblance entre une séquence d'observation $A = (a_1, \dots, a_N)$ et une référence $B = (b_1, \dots, b_M)$ en absorbant les variations non-linéaires de débit d'élocution.
+Les modèles statistiques statiques (tels que les GMM) supposent l'indépendance des trames et ignorent leur ordonnancement temporel. Or, la parole est un processus séquentiel soumis à d'importantes variations non linéaires de débit d'élocution : un locuteur peut allonger une voyelle sans modifier la durée des consonnes adjacentes. L'algorithme \textbf{DTW} (\emph{Dynamic Time Warping}) permet de comparer deux séquences acoustiques de longueurs différentes en déformant élastiquement l'axe du temps.
 
-\begin{definition}[Chemin de déformation et contraintes]
-    Un chemin d'alignement est une suite $C = (c_1, \dots, c_K)$ de cases $c_k = (i_k, j_k) \in \llbracket 1, N \rrbracket \times \llbracket 1, M \rrbracket$ minimisant le coût cumulé :
+\subsection{Formulation du problème d'alignement}
+
+Soient deux séquences de vecteurs acoustiques $X = (x_1, \dots, x_N)$ et $Y = (y_1, \dots, y_M)$, on cherche à proposer un algorithme permettent de calculer leur distance en prenant en compte l'alignement temporel nécessaire à cette comparaison. 
+Mathématiquement, cela revient à chercher un chemin optimal $W = (w_1, \dots, w_K)$ de coût minimal dans une matrice $N \times M$ contenant les distances locales $d(x_i, y_j)$ entre chaque trame de $X$ et chaque trame de $Y$, grâce à la programmation dynamique (algorithme de Bellman). On définit pour cela un \emph{chemin d'alignement}. 
+
+\begin{definition}[Chemin d'alignement - \emph{warping path}]
+    Soient $X = (x_1, \dots, x_N)$ et $Y = (y_1, \dots, y_M)$ deux séquences et $d(x_i, y_j)$ une distance locale entre deux trames (typiquement la distance euclidienne).
+    Un \emph{chemin d'alignement} est une suite de couples d'indices $W = (w_1, \dots, w_K)$ avec $w_k = (i_k, j_k) \in \llbracket 1, N \rrbracket \times \llbracket 1, M \rrbracket$ vérifiant trois contraintes physiques :
+    \begin{enumerate}
+        \item \textbf{Conditions aux limites} : $w_1 = (1, 1)$ et $w_K = (N, M)$ (alignement des débuts et fins de mots).
+        \item \textbf{Monotonie} : $i_{k-1} \le i_k$ et $j_{k-1} \le j_k$ (le temps ne recule jamais).
+        \item \textbf{Continuité} : $i_k - i_{k-1} \le 1$ et $j_k - j_{k-1} \le 1$ (aucune trame n'est sautée).
+    \end{enumerate}
+\end{definition}
+
+Enfin, pour éviter de tester tous les chemins possibles avant de sélectionner le moins coûteux, on calcule une tables de coûts cumulés $D$ en $\mathcal{O}(N \cdot M)$ par l'algorithme ci-dessous. 
+
+\begin{definition}[Distance DTW et programmation dynamique]
+    Le coût global optimal $D(N, M)$ est calculé par programmation dynamique en remplissant la matrice des distances cumulées $D \in \mathbb{R}^{N \times M}$ selon la relation de récurrence :
     \begin{equation}
-        D(A,B) = \min_C \frac{\sum_{k=1}^K w_k d(a_{i_k}, b_{j_k})}{\sum_{k=1}^K w_k}
+        D(i, j) = d(x_i, y_j) + \min \begin{cases}
+            D(i-1, j-1) \\
+            D(i-1, j) \\
+            D(i, j-1)
+        \end{cases}
     \end{equation}
-    Le chemin est soumis à trois conditions rigoureuses :
+    avec l'initialisation $D(1, 1) = d(x_1, y_1)$ et $D(i, 0) = D(0, j) = +\infty$ pour $i, j \ge 1$. La distance DTW normalisée s'écrit $\text{DTW}(X, Y) = \frac{1}{K} D(N, M)$.
+\end{definition}
+
+On finit par calculer le meilleur chemin en mémorisant à chaque case d'où venait le minimum, puis on remonte de $(N, M)$ vers $(1, 1)$ pour reconstituer l'alignement exact trame à trame par backtracking. 
+
+\begin{remark}[Limites]
+    Bien que très efficace pour la reconnaissance de mots isolés à petit vocabulaire, le DTW est une méthode \emph{déterministe} par comparaison directe à des gabarits (\emph{templates}) : il nécessite de stocker plusieurs enregistrements de référence par mot, généralise mal à de nouveaux locuteurs et ne gère pas naturellement la segmentation de phrases continues. Ces limitations conduisent à l'adoption des \textbf{Modèles de Markov Cachés (HMM)}.
+\end{remark}
+
+% =============================================================================
+% Modèles de Markov Cachés (HMM)
+
+\section{Modèles de Markov Cachés (HMM) et Approches Profondes}
+
+Pour dépasser les limites respectives des GMM (absence de mémoire temporelle) et du DTW (absence de généralisation statistique), la reconnaissance vocale repose historiquement sur les \emph{Modèles de Markov Cachés (HMM)}, avant d'évoluer vers les architectures neuronales profondes.
+
+\subsection{Architecture d'un système GMM-HMM}
+
+Un HMM est un processus stochastique doublement aléatoire combinant une chaîne de Markov cachée (modélisant la structure temporelle du mot ou du phonème) et des lois d'émission (modélisant la variabilité acoustique de chaque état).
+
+\begin{definition}[Modèle de Markov Caché — HMM]
+    Un HMM à $N$ états est défini par le triplet $\lambda = (\pi, A, B)$ :
     \begin{itemize}
-        \item \textbf{Coïncidence des extrémités} : $c_1 = (1,1)$ et $c_K = (N,M)$.
-        \item \textbf{Monotonie temporelle} : $i_k \geqslant i_{k-1}$ et $j_k \geqslant j_{k-1}$.
-        \item \textbf{Continuité} : pas de saut temporel ($i_k - i_{k-1} \leqslant 1$ et $j_k - j_{k-1} \leqslant 1$).
+        \item $\pi = (\pi_1, \dots, \pi_N)$ : distribution des probabilités initiales $\pi_i = P(s_1 = i)$.
+        \item $A = (a_{ij})_{1 \le i,j \le N}$ : matrice des probabilités de transition entre états cachés, où $a_{ij} = P(s_{t+1} = j \mid s_t = i)$ avec $\sum_{j=1}^N a_{ij} = 1$.
+        \item $B = \{b_i(\cdot)\}_{1 \le i \le N}$ : lois d'émission des observations acoustiques, où $b_i(y_t) = p(y_t \mid s_t = i)$ est typiquement modélisée par un GMM. 
     \end{itemize}
 \end{definition}
 
-\begin{prop}[Équations de récurrence de Bellman]
-    Soit $g(i,j)$ le coût cumulé minimal pour atteindre la case $(i,j)$ :
-    \begin{itemize}
-        \item \textbf{Schéma symétrique usuel} ($w_{\text{diag}} = 2, w_{\text{lat}} = 1$) :
-            \begin{equation}
-                g(i,j) = \min \begin{cases} g(i-1, j) + d(i,j) \\ g(i-1, j-1) + 2 \, d(i,j) \\ g(i, j-1) + d(i,j) \end{cases}
-            \end{equation}
-            Le coût final $g(N,M)$ est normalisé par le facteur constant $N+M$.
-        \item \textbf{Schéma asymétrique} (alignement projeté sur l'axe $i$) :
-            \begin{equation}
-                g(i,j) = \min \begin{cases} g(i-1, j) + d(i,j) \\ g(i-1, j-1) + d(i,j) \\ g(i, j-1) \end{cases}
-            \end{equation}
-            Normalisé par la longueur temporelle de l'observation $N$.
-    \end{itemize}
-\end{prop}
+En reconnaissance de la parole, chaque phonème est généralement représenté par un HMM à {3 états} (attaque, partie stationnaire, relâchement) suivant une topologie {gauche-droite (modèle de Bakis)} : les transitions ne sont autorisées que vers l'état courant ($a_{ii}$, absorbant les étirements de durée) ou vers l'état suivant ($a_{i,i+1}$), tout retour en arrière étant interdit ($a_{ij} = 0$ pour $j < i$).
 
-% ========================================================================================================
-% Modèles de Markov Cachés (HMM)
+L'exploitation d'un HMM repose sur trois algorithmes classiques de programmation dynamique et d'optimisation :
+\begin{enumerate}
+    \item \textbf{Évaluation ($P(O \mid \lambda)$)} : calcul de la vraisemblance d'une séquence d'observations $O = (y_1, \dots, y_T)$ par l'algorithme {Forward}, qui somme les probabilités de tous les chemins d'états possibles en $\mathcal{O}(N^2 T)$.
+    \item \textbf{Décodage ($S^* = \arg\max_S P(S, O \mid \lambda)$)} : recherche de la séquence d'états cachés la plus probable par l'algorithme de {Viterbi}. Par passage aux log-probabilités négatives, Viterbi s'avère formellement analogue au DTW, remplaçant les distances locales par $-\log b_i(y_t) - \log a_{ij}$.
+    \item \textbf{Apprentissage ($\lambda^* = \arg\max_\lambda P(O \mid \lambda)$)} : estimation des paramètres $(\pi, A, B)$ sur un corpus d'entraînement via l'algorithme de {Baum-Welch} (application de l'algorithme EM aux chaînes de Markov).
+\end{enumerate}
 
-\section{Modèles de Markov Cachés (HMM / MMC)}
+\subsection{Transition vers les architectures profondes (DNN-HMM et CTC)}
 
-\subsection{Formalisme et Hypothèses}
+Bien que performants, les modèles GMM-HMM peinent à exploiter le contexte temporel large des trames et reposent sur des hypothèses d'indépendance conditionnelle fortes. L'apprentissage profond a transformé cette architecture en deux temps :
 
-Un MMC du 1er ordre est défini par le triplet $\Lambda = (\Pi, A, B)$ :
 \begin{itemize}
-    \item L'ensemble fini d'états cachés $Q = \{q_1, \dots, q_N\}$.
-    \item Le vecteur des probabilités initiales $\Pi = (\pi_i)_{1 \leqslant i \leqslant N}$ avec $\pi_i = P(q_1 = i)$.
-    \item La matrice de transition $A = (a_{ij})_{1 \leqslant i,j \leqslant N}$ avec $a_{ij} = P(s_t = j \mid s_{t-1} = i)$ vérifiant $\sum_j a_{ij} = 1$.
-    \item Les densités de probabilité d'émission $B = \{b_j(o_t)\}$ où $b_j(o_t) = P(o_t \mid s_t = j)$, modélisées par des GMM.
+    \item \textbf{Systèmes hybrides DNN-HMM} : la structure temporelle du HMM et le décodage de Viterbi sont conservés, mais les GMM sont remplacés par un réseau de neurones profond (DNN). Prenant en entrée une fenêtre de contexte de plusieurs trames consécutives (par exemple $t-5$ à $t+5$), le réseau estime les probabilités \emph{a posteriori} des états $P(s_t = i \mid y_t)$, converties en pseudo-vraisemblances par la règle de Bayes :
+    \begin{equation}
+        b_i(y_t) \propto \frac{P(s_t = i \mid y_t)}{P(s_t = i)}
+    \end{equation}
+    
+    \item \textbf{Approches End-to-End et perte CTC} : les réseaux récurrents (RNN, BiLSTM) ou Transformers traitent directement la séquence acoustique complète pour prédire des caractères ou des phonèmes, sans découpage préalable ni dictionnaire phonétique. Pour résoudre le problème d'alignement entre $T$ trames acoustiques et $L$ symboles de sortie ($T \gg L$), la fonction de coût \textbf{CTC} (\emph{Connectionist Temporal Classification}) introduit un jeton vide $\epsilon$ (\emph{blank}) et somme, par programmation dynamique, les probabilités de tous les chemins qui se réduisent à la transcription cible après fusion des répétitions consécutives et suppression des $\epsilon$.
 \end{itemize}
 
-\subsection{Algorithme de Viterbi}
+% =============================================================================
+% Reconnaissance et Identification du Locuteur
 
-L'algorithme de Viterbi extrait la séquence d'états optimale $S^* = (s_1^*, \dots, s_T^*)$ ayant produit la suite d'observations $O = (o_1, \dots, o_T)$. Pour éviter les sous-dépassements de capacité (\emph{underflow}), on travaille en log-probabilités.
+\section{Reconnaissance et Identification du Locuteur}
 
-\begin{theorem}[Récursion de Viterbi]
-    Soit $\delta_t(j) = \max_{s_1, \dots, s_{t-1}} \ln P(s_1, \dots, s_t = j, o_1, \dots, o_t \mid \Lambda)$ :
-    \begin{enumerate}
-        \item \textbf{Initialisation} ($t=1$) :
-            \begin{equation}
-                \delta_1(i) = \ln \pi_i + \ln b_i(o_1), \qquad \psi_1(i) = 0
-            \end{equation}
-        \item \textbf{Récursion temporelle} ($2 \leqslant t \leqslant T$) :
-            \begin{align}
-                \delta_t(j) &= \max_{1 \leqslant i \leqslant N} \left[ \delta_{t-1}(i) + \ln a_{ij} \right] + \ln b_j(o_t) \\
-                \psi_t(j) &= \arg\max_{1 \leqslant i \leqslant N} \left[ \delta_{t-1}(i) + \ln a_{ij} \right]
-            \end{align}
-        \item \textbf{Terminaison et Rétro-traçage (\emph{Backtracking})} :
-            \begin{equation}
-                s_T^* = \arg\max_{1 \leqslant i \leqslant N} \delta_T(i), \qquad s_t^* = \psi_{t+1}(s_{t+1}^*) \quad \text{pour } t = T-1, \dots, 1
-            \end{equation}
-    \end{enumerate}
-\end{theorem}
+Contrairement à la reconnaissance automatique de la parole (RAP), qui cherche à s'affranchir des caractéristiques individuelles pour extraire le contenu linguistique, la {reconnaissance du locuteur} vise à identifier \emph{qui} parle indépendamment du texte prononcé (\emph{text-independent}). Elle exploite les particularités anatomiques du conduit vocal et des cordes vocales (timbre, résonances propres) contenues dans la distribution globale des vecteurs MFCC.
 
-% ========================================================================================================
-% Réseaux de neurones pour la parole
+\subsection{Identification vs Vérification du locuteur}
 
-\section{Modèles Connexionnistes (Réseaux de Neurones Récurrents)}
+On distingue deux tâches principales selon le cadre applicatif :
 
-\subsection{Perceptron et Réseau Récurrent Simple (RNN)}
+\begin{enumerate}
+    \item \textbf{Identification du locuteur (classification $1$ parmi $N$)} : étant donné une séquence d'observations acoustiques $O = (y_1, \dots, y_T)$ et une base fermée de $N$ locuteurs enregistrés représentés par leurs modèles statistiques $\{\lambda_1, \dots, \lambda_N\}$, on attribue l'enregistrement au locuteur maximisant la vraisemblance (sous hypothèse d'équiprobabilité \emph{a priori}) :
+    \begin{equation}
+        i^* = \arg\max_{1 \le i \le N} p(O \mid \lambda_i) = \arg\max_{1 \le i \le N} \sum_{t=1}^{T} \log p(y_t \mid \lambda_i)
+    \end{equation}
 
-Dans un RNN, la sortie d'un état caché à l'instant $t-1$ est réinjectée en entrée à l'instant $t$ :
-\begin{equation}
-    h_t = \tanh\left( W_{xh} x_t + W_{hh} h_{t-1} + b_h \right)
-\end{equation}
-Bien qu'adapté aux séquences, le RNN simple souffre de disparition ou explosion du gradient (\emph{vanishing/exploding gradient}) sur les longues dépendances temporelles.
+    \item \textbf{Vérification du locuteur (authentification $1$ contre $1$)} : un utilisateur revendique l'identité d'un locuteur cible $\lambda_S$. Le système doit accepter ou rejeter cette revendication en comparant la vraisemblance du modèle cible à celle d'un \textbf{Modèle Universel de Fond (UBM — \emph{Universal Background Model})} $\lambda_{\text{UBM}}$, un GMM de grande taille entraîné sur un vaste corpus multi-locuteurs représentant la population générale d'imposteurs. La décision repose sur le {rapport de vraisemblance logarithmique (LLR)} comparé à un seuil $\theta$ :
+    \begin{equation}
+        \Lambda(O) = \frac{1}{T} \Big( \log p(O \mid \lambda_S) - \log p(O \mid \lambda_{\text{UBM}}) \Big) \underset{\text{Rejet}}{\overset{\text{Acceptation}}{\gtrless}} \theta
+    \end{equation}
+\end{enumerate}
 
-\subsection{Cellule LSTM (Long Short-Term Memory)}
-
-La cellule LSTM compense la perte de gradient grâce à une mémoire interne linéaire $C_t$ (état de cellule) régulée par trois portes sigmoidales :
-\begin{align}
-    \text{Porte d'oubli : } & F_t = \sigma\left( W_f [h_{t-1}, x_t] + b_f \right) \\
-    \text{Porte d'entrée : } & I_t = \sigma\left( W_i [h_{t-1}, x_t] + b_i \right) \\
-    \text{Candidat cellule : } & \tilde{C}_t = \tanh\left( W_c [h_{t-1}, x_t] + b_c \right) \\
-    \text{Mise à jour mémoire : } & \boxed{C_t = F_t * C_{t-1} + I_t * \tilde{C}_t} \\
-    \text{Porte de sortie : } & O_t = \sigma\left( W_o [h_{t-1}, x_t] + b_o \right) \\
-    \text{État caché délivré : } & \boxed{h_t = O_t * \tanh(C_t)}
-\end{align}
-
-\subsection{Cellule GRU (Gated Recurrent Unit)}
-
-La cellule GRU simplifie le LSTM en fusionnant l'état de cellule et l'état caché, réduisant le nombre de paramètres à deux portes :
-\begin{align}
-    \text{Porte de mise à jour (\emph{update}) : } & Z_t = \sigma\left( W_z [h_{t-1}, x_t] + b_z \right) \\
-    \text{Porte de réinitialisation (\emph{reset}) : } & R_t = \sigma\left( W_r [h_{t-1}, x_t] + b_r \right) \\
-    \text{État candidat : } & \tilde{h}_t = \tanh\left( W [R_t * h_{t-1}, x_t] + b \right) \\
-    \text{État final : } & \boxed{h_t = (1 - Z_t) * h_{t-1} + Z_t * \tilde{h}_t}
-\end{align}
+\begin{remark}[Pertinence des GMM et évolution vers les \emph{x-vectors}]
+En reconnaissance du locuteur indépendante du texte, l'ordre chronologique des phonèmes n'est pas discriminant : seule la répartition statistique globale des caractéristiques spectrales du locuteur importe. L'approche historique \textbf{GMM-UBM} consiste ainsi à dériver le modèle $\lambda_S$ de chaque individu par adaptation bayésienne (MAP) des moyennes de l'UBM à partir de quelques secondes de parole. Les approches modernes remplacent cette modélisation générative par des plongements neuronaux de dimension fixe (\textbf{\emph{x-vectors}}, extraits par des réseaux TDNN) comparés ensuite par similarité cosinus ou analyse discriminante linéaire probabiliste (PLDA).
+\end{remark}
