@@ -5,13 +5,12 @@
 
 \minitoc
 
-Ce chapitre traite des \emph{Modèles de Markov Cachés} (Hidden Markov Models, HMM). 
-Historiquement développés pour le traitement automatique de la parole (\emph{Automatic Speech Recognition}, Rabiner, 1989) et le traitement du langage naturel (étiquetage morpho-syntaxique \emph{POS tagging}, modèles de langage, alignement bilingue), les HMM offrent un cadre probabiliste rigoureux pour les séquences discrètes. Bien que les modèles de fondation neuronaux (Transformers) dominent aujourd'hui ces applications, les algorithmes sous-jacents aux HMM (Forward-Backward, Viterbi, Baum-Welch/EM) constituent les bases fondamentales des modèles graphiques probabilistes et de la programmation dynamique.
+Ce chapitre traite des \emph{Modèles de Markov Cachés} (Hidden Markov Models, HMM). Historiquement développés pour le traitement automatique de la parole (\emph{Automatic Speech Recognition}, Rabiner, 1989) et le traitement du langage naturel (étiquetage morpho-syntaxique \emph{POS tagging}, modèles de langage, alignement bilingue), les HMM offrent un cadre probabiliste rigoureux pour les séquences discrètes. Bien que les modèles de fondation neuronaux (Transformers) dominent aujourd'hui ces applications, les algorithmes sous-jacents aux HMM (Forward-Backward, Viterbi, Baum-Welch/EM) constituent les bases fondamentales des modèles graphiques probabilistes et de la programmation dynamique.
 
 % =============================================================================
 \section{Modèles de Langage et Hypothèses Markoviennes}
 
-Dans ce cours, on introduit les HMM en tant que modèles de langage. On comment ici par formaliser mathématiquement ces modèles en utilisant les chaînes de Markov. 
+Dans ce cours, on introduit les HMM en tant que modèles de langage. On commence ici par formaliser mathématiquement ces modèles en utilisant les chaînes de Markov. 
 
 \subsection{Modélisation séquentielle par règle de la chaîne}
 
@@ -127,12 +126,12 @@ L'utilisation des modèles HMM induit trois problèmes fondamentaux appelés des
         \item \textbf{L'Évaluation} : À partir d'une séquence d'observation donnée $O = (O_1, \dots, O_m)$ comment calculer la probabilité qu'elle soit générée par le modèle ? 
         L'approche naïve serait de dénombrer toutes les séquences possibles de probabilité non nulle, mais c'est un problème de complexité exponentielle par rapport à la taille de la séquence. En pratique, on utilisera l'algorithme de programmation dynnamique \emph{Forward}. 
         \item \textbf{Inférence/Décodage} : À partir d'une observation $O = (O_1, \dots, O_n)$ quelle est la séquence d'états cachés $S = (S_1, \dots, S_n)$ qui aurait généré ces observations la plus probable ? 
-        On pourrait aussi calculer des fréquences sur toutes les séquences d'états possibles pouvant générer cette observation mais c'est aussi de complexité exponentiell. On utilisera l'algorithme de \emph{Viterbi}. 
+        On pourrait aussi calculer des fréquences sur toutes les séquences d'états possibles pouvant générer cette observation mais c'est aussi de complexité exponentielle. On utilisera l'algorithme de \emph{Viterbi}. 
         \item \textbf{L'Apprentissage} : À partir d'un jeu de données d'observations, comment estimer les matrices de transition $A$ et $B$ pour construire le modèle ? On distingue ici deux cas : 
         \begin{itemize}
             \item \textbf{Apprentissage Supervisé} : On dispose ici des séquences d'observations et les états cachés correspondant : il suffit alors de calculer des fréquences dessus pour estimer les deux matrices. 
             \item \textbf{Apprentissage Non-Supervisé} : On ne dispose que des séquences d'observations. On utilisera pour cela l'algorithme \emph{Expectation-Maximization (EM)} développé par Dempster en 1977. 
-            Cet algorithme se base sur le calcul d'un maximum de vraissemblance sur les états possibles. 
+            Cet algorithme se base sur le calcul d'un maximum de vraisemblance sur les états possibles. 
 
             On peut aussi citer des approches par clustering sur les observations pour définir des états cachés ou des $k$-means. 
         \end{itemize}
@@ -157,7 +156,7 @@ Soit un modèle HMM fixé $\lambda = (\pi, A, B)$ et une séquence d'observation
     L'espace $\mathcal{S}^T$ possède un cardinal de $N^T$. Chaque terme nécessitant $2T-1$ multiplications, la complexité temporelle brute est en $\mathcal{O}(T \cdot N^T)$. Ce calcul devient physiquement irréalisable dès que $T$ dépasse quelques dizaines d'instants (pour $N=10$ et $T=50$, $N^T = 10^{50}$).    
 \end{proposition}
 
-On préférera donc l'algorithme Forward ou Backward définis ci-dessous. L'algorithme Forward résout ce problème par \emph{programmation dynamique} en factorisant les calculs sur un treillis d'états (\emph{trellis}).
+On préférera donc l'algorithme Forward ou Backward définis ci-dessous. L'algorithme Forward résout ce problème par \emph{programmation dynnamique} en factorisant les calculs sur un treillis d'états (\emph{trellis}).
 
 \begin{proposition}[Algorithme Forward]
     On introduit la variable intermédiaire $\alpha_t(i)$, définie comme la probabilité conjointe du préfixe d'observations jusqu'à l'instant $t$ et de l'état latent au temps $t$ :
